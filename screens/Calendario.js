@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import BottomNav from '../components/navbar';
 import FechaPicker from '../components/FechaPicker';
 import ModalCalificacionAsamblea from '../components/ModalCalificacionAsamblea';
+import SectionTitle from '../components/TituloSeccion';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CELL_SIZE = Math.floor((SCREEN_WIDTH - 40) / 7);
@@ -299,42 +300,71 @@ export default function Calendario({ navigation }) {
   };
 
   const eliminarActividad = async () => {
-    if (!actividadSeleccionada || !actividadSeleccionada.id_actividad) return;
-    Alert.alert(
-      'Eliminar actividad',
-      '¿Estás seguro de que deseas eliminar esta actividad? Esta acción no se puede deshacer.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const esAsamblea = !!actividadSeleccionada.esAsamblea;
-              const id = esAsamblea ? actividadSeleccionada.id_asamblea : actividadSeleccionada.id_actividad;
-              const url = esAsamblea
-                ? `${API_URL}/asambleas/${id}`
-                : `${API_URL}/actividades/${id}`;
+    if (!actividadSeleccionada) return;
 
-              const response = await fetch(url, {
-                method: 'DELETE',
-              });
+    const esAsamblea = !!actividadSeleccionada.esAsamblea;
+    const id = esAsamblea ? actividadSeleccionada.id_asamblea : actividadSeleccionada.id_actividad;
 
-              if (response.ok) {
-                Alert.alert('Éxito', 'Actividad eliminada');
-                setModalDetalleVisible(false);
-                fetchEventos();
-              } else {
-                const json = await response.json().catch(() => ({}));
-                Alert.alert('Error', json.error || 'No se pudo eliminar la actividad');
-              }
-            } catch (error) {
-              Alert.alert('Error', 'No se pudo conectar con el servidor.');
-            }
-          }
+    if (!id) {
+      Alert.alert('Error', 'No se pudo determinar el identificador de la actividad.');
+      return;
+    }
+
+    const currentToken = token || (await AsyncStorage.getItem('token'));
+    if (!currentToken) {
+      Alert.alert('Error', 'Sesión expirada. Vuelve a ingresar.');
+      return;
+    }
+
+    const confirmarEliminacion = async () => {
+      try {
+        const url = esAsamblea
+          ? `${API_URL}/asambleas/${id}`
+          : `${API_URL}/actividades/${id}`;
+
+        const response = await fetch(url, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${currentToken}`,
+          },
+        });
+
+        const json = await response.json().catch(() => ({}));
+
+        if (response.ok) {
+          Alert.alert('Éxito', 'Actividad eliminada');
+          setModalDetalleVisible(false);
+          fetchEventos();
+        } else {
+          Alert.alert('Error', json.error || 'No se pudo eliminar la actividad');
         }
-      ]
-    );
+      } catch (error) {
+        Alert.alert('Error', 'No se pudo conectar con el servidor.');
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const ok = window.confirm(
+        '¿Estás seguro de que deseas eliminar esta actividad? Esta acción no se puede deshacer.'
+      );
+      if (ok) {
+        await confirmarEliminacion();
+      }
+    } else {
+      Alert.alert(
+        'Eliminar actividad',
+        '¿Estás seguro de que deseas eliminar esta actividad? Esta acción no se puede deshacer.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Eliminar',
+            style: 'destructive',
+            onPress: confirmarEliminacion,
+          },
+        ]
+      );
+    }
   };
 
   const toggleVerificarAsistencia = async (nuevoValor) => {
@@ -410,13 +440,7 @@ export default function Calendario({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Calendario</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <SectionTitle title="Calendario" showBackButton={true} onBackPress={() => navigation.goBack()} />
 
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.calendarContainer}>
@@ -852,29 +876,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
-  },
-  header: {
-    backgroundColor: '#22335D',
-    paddingVertical: 14,
-    paddingHorizontal: 15,
-    borderRadius: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 15,
-    margin: 10,
-    marginTop: 40,
-  },
-  backBtn: {
-    marginRight: 10,
-    padding: 4,
-  },
-  headerTitle: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
-    flex: 1,
-    textAlign: 'center',
-    marginRight: 24,
   },
   headerSpacer: {
     width: 0,

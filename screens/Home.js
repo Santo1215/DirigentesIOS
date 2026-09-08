@@ -4,6 +4,7 @@ import { UserContext } from '../context/UserContext';
 import BottomNav from '../components/navbar';
 import QRCode from 'react-native-qrcode-svg';
 import { API_URL } from '../api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const AVATAR_FALLBACK = `${API_URL}/uploads/dirigentes/Avatar.jpg`;
 
@@ -36,12 +37,39 @@ function Avatar({ foto }) {
 }
 
 export default function Home({ route, navigation }) {
-  const { user } = useContext(UserContext);
+  const { user, setUser } = useContext(UserContext);
   const [qr, setQr] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem('token').then(setToken);
+  }, []);
+
+  useEffect(() => {
+    const refrescarPerfil = async () => {
+      if (!token || !user?.dirigente?.id_dirigente) return;
+      try {
+        const res = await fetch(`${API_URL}/dirigentes`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const lista = await res.json();
+          const actualizado = lista.find(d => Number(d.id_dirigente) === Number(user.dirigente.id_dirigente));
+          if (actualizado) {
+            setUser({ ...user, dirigente: { ...user.dirigente, ...actualizado } });
+          }
+        }
+      } catch (e) {
+        console.error('Error refrescando perfil:', e);
+      }
+    };
+    refrescarPerfil();
+  }, [token]);
 
   useEffect(() => {
     const cargarQR = async () => {
+      if (!user?.dirigente?.id_dirigente) return;
       try {
         const res = await fetch(`${API_URL}/dirigente/${user.dirigente.id_dirigente}/qr`);
         const data = await res.json();
@@ -77,6 +105,9 @@ export default function Home({ route, navigation }) {
           </Text>)}
         <Text style={styles.roleText}>{user.dirigente.rol}</Text>
         <Text style={styles.comiteText}>Comité {user.dirigente.comite || 'N/A'}</Text>
+        {user.dirigente.curso ? (
+          <Text style={styles.cursoText}>{user.dirigente.curso}</Text>
+        ) : null}
         <View style={styles.rectangle} />
       </View>
 
@@ -195,6 +226,11 @@ const styles = StyleSheet.create({
   },
   comiteText: {
     fontSize: 20,
+    backgroundColor: '#FFA24C',
+    textAlign: 'center',
+  },
+  cursoText: {
+    fontSize: 18,
     backgroundColor: '#FFA24C',
     textAlign: 'center',
   },

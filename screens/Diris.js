@@ -66,6 +66,7 @@ export default function Diris({ navigation }) {
         <View style={styles.itemTextContainer}>
           <Text style={styles.nombre}>{nombreCompleto}</Text>
           <Text style={styles.rol}>{item.rol}</Text>
+          {item.curso ? <Text style={styles.curso}>{item.curso}</Text> : null}
         </View>
         <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
       </TouchableOpacity>
@@ -259,6 +260,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     fontWeight: '400',
+  },
+  curso: {
+    fontSize: 12,
+    color: '#D97706',
+    fontWeight: '600',
+    marginTop: 2,
   },
   errorText: {
     color: '#EF4444',

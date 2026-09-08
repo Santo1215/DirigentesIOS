@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useContext } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import React, { useEffect, useState, useContext, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from '../components/navbar';
 import SectionTitle from '../components/TituloSeccion';
@@ -11,6 +11,40 @@ import ModalDetalleMultas from '../components/ModalDetalleMultas';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserContext } from '../context/UserContext';
 import { API_URL } from '../api';
+
+const SkeletonItem = () => {
+  const shimmer = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmer, {
+          toValue: 0,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, []);
+
+  const opacity = shimmer.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.3, 0.7],
+  });
+
+  return (
+    <View style={styles.skeletonItem}>
+      <Animated.View style={[styles.skeletonBox, { opacity }]} />
+    </View>
+  );
+};
 
 export default function Multas({ navigation }) {
   const { user } = useContext(UserContext);
@@ -171,7 +205,15 @@ export default function Multas({ navigation }) {
   if (loading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#4F46E5" />
+        <View style={styles.skeletonContainer}>
+          <View style={styles.skeletonCard} />
+          <View style={styles.skeletonList}>
+            <SkeletonItem />
+            <SkeletonItem />
+            <SkeletonItem />
+            <SkeletonItem />
+          </View>
+        </View>
       </View>
     );
   }
@@ -270,6 +312,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
+  },
+  skeletonContainer: {
+    width: '90%',
+    gap: 12,
+  },
+  skeletonCard: {
+    height: 100,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
+  },
+  skeletonList: {
+    gap: 10,
+  },
+  skeletonItem: {
+    height: 56,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
   },
   content: {
     padding: 20,

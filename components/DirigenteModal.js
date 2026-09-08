@@ -10,6 +10,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
   const [comite, setComite] = useState('');
   const [idTribu, setIdTribu] = useState(0);
   const [idTribuSecundaria, setIdTribuSecundaria] = useState(0);
+  const [curso, setCurso] = useState('');
   const [tribus, setTribus] = useState([]);
   const [tribusOrdenadas, setTribusOrdenadas] = useState([]);
 
@@ -37,6 +38,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
       setComite(dirigente.comite || '');
       setIdTribu(dirigente.id_tribu ? Number(dirigente.id_tribu) : 0);
       setIdTribuSecundaria(dirigente.id_tribu_secundaria ? Number(dirigente.id_tribu_secundaria) : 0);
+      setCurso(dirigente.curso || '');
     }
   }, [dirigente]);
 
@@ -45,7 +47,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
       const res = await fetch(`${API_URL}/dirigente/${dirigente.id_dirigente}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rol, comite, id_tribu: idTribu, id_tribu_secundaria: idTribuSecundaria || null }),
+        body: JSON.stringify({ rol, comite, id_tribu: idTribu, id_tribu_secundaria: idTribuSecundaria || null, curso: curso || null }),
       });
 
       const data = await res.json();
@@ -149,7 +151,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
           <Text style={styles.title}>
             {dirigente.nombre} {dirigente.apellido}
           </Text>
-
+          
           <Picker selectedValue={rol} onValueChange={setRol}>
             <Picker.Item label="Seleccionar rol" value="" />
             <Picker.Item label="Coordinación" value="Coordinación" />
@@ -165,6 +167,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
             </Text>
           )}
 
+          <Text style={styles.pickerLabel}>Comité</Text>
           <Picker selectedValue={comite} onValueChange={setComite}
             enabled={!["Coordinación"].includes(rol)}>
             <Picker.Item label="Seleccionar comité" value="" />
@@ -175,6 +178,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
             <Picker.Item label="Redes" value="Redes" />
           </Picker>
 
+          <Text style={styles.pickerLabel}>Tribu</Text>
           <Picker selectedValue={idTribu} onValueChange={value => setIdTribu(value)}>
             <Picker.Item label="Seleccionar tribu" value={0} />
             {tribusOrdenadas.map(t => (
@@ -198,6 +202,14 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
                   value={Number(t.id_tribu)}
                 />
               ))}
+          </Picker>
+          <Text style={styles.pickerLabel}>Curso</Text>
+          <Picker selectedValue={curso} onValueChange={setCurso}>
+            <Picker.Item label="Seleccionar curso" value="" />
+            <Picker.Item label="Sinaí" value="Sinaí" />
+            <Picker.Item label="Ágape" value="Ágape" />
+            <Picker.Item label="Ajaraí" value="Ajaraí" />
+            <Picker.Item label="Iniciados" value="Iniciados" />
           </Picker>
 
           <View style={styles.buttons}>

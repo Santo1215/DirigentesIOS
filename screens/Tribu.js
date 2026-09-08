@@ -326,21 +326,30 @@ export default function Tribu({ navigation }) {
         </View>
       )}
 
-      {/* Botón Drive */}
-      {driveUrl && (!esCoordinacion || tribuSeleccionada) && (
+      {/* Botones Drive y Puntos */}
+      <View style={styles.topActionsRow}>
+        {driveUrl && (!esCoordinacion || tribuSeleccionada) && (
+          <TouchableOpacity
+            style={styles.driveBtn}
+            onPress={() => Linking.openURL(driveUrl)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="folder-open-outline" size={20} color="#fff" />
+            <Text style={styles.driveBtnText}>Abrir Drive</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
-          style={styles.driveBtn}
-          onPress={() => Linking.openURL(driveUrl)}
+          style={styles.puntosBtn}
+          onPress={() => navigation.navigate('Puntos')}
           activeOpacity={0.8}
         >
-          <Ionicons name="folder-open-outline" size={20} color="#fff" />
-          <Text style={styles.driveBtnText}>Abrir Google Drive</Text>
+          <Ionicons name="star-outline" size={20} color="#fff" />
+          <Text style={styles.driveBtnText}>Puntos</Text>
         </TouchableOpacity>
-      )}
-
-      <WaveBackground />
+      </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+
         {esCoordinacion && !tribuSeleccionada && (
           <View style={styles.placeholderContainer}>
             <Ionicons name="people-circle-outline" size={72} color="#FFD5B0" />
@@ -418,6 +427,7 @@ export default function Tribu({ navigation }) {
         </View>
       ) : null}
 
+      <WaveBackground />
       <BottomNav navigation={navigation} />
 
       {/* MODAL EDITAR EXODITO */}
@@ -660,7 +670,7 @@ export default function Tribu({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
     paddingTop: 30,
   },
   selectorTribu: {
@@ -686,7 +696,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: '#334155',
   },
   tribuTabsRow: {
     flexDirection: 'row',
@@ -717,53 +727,17 @@ const styles = StyleSheet.create({
   tribuTabTextActiva: {
     color: '#fff',
   },
-  placeholderContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    gap: 12,
-  },
-  placeholderTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  placeholderSub: {
-    fontSize: 14,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginHorizontal: 30,
-  },
-  tribusListItem: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 8,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  tribusListItemActivo: {
-    backgroundColor: '#FF8C42',
-    borderColor: '#FF8C42',
-  },
-  tribusListItemText: {
-    fontSize: 15,
-    color: '#334155',
-    fontWeight: '500',
-  },
   modosContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     paddingVertical: 10,
     paddingHorizontal: 16,
     backgroundColor: '#FFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderRadius: 14,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
   modoBtn: {
     flexDirection: 'row',
@@ -978,27 +952,88 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
+  topActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 6,
+    gap: 10,
+  },
   driveBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 4,
     backgroundColor: '#2563EB',
     borderRadius: 14,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 8,
     shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  puntosBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FF8C42',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 8,
+    shadowColor: '#FF8C42',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
     elevation: 2,
   },
   driveBtnText: {
     color: '#fff',
     fontWeight: '700',
     fontSize: 14,
+  },
+  placeholderContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+    gap: 12,
+  },
+  placeholderTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  placeholderSub: {
+    fontSize: 14,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginHorizontal: 30,
+  },
+  tribusListItem: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  tribusListItemActivo: {
+    backgroundColor: '#FF8C42',
+    borderColor: '#FF8C42',
+  },
+  tribusListItemText: {
+    fontSize: 15,
+    color: '#334155',
+    fontWeight: '500',
   },
 });

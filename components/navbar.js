@@ -9,22 +9,25 @@ export default function BottomNav({ navigation }) {
   const insets = useSafeAreaInsets();
 
   if (!user) return null;
-  const { rol, comite } = user.dirigente;
+  const { rol, comite, curso } = user.dirigente;
 
+  const esNombrado = rol == "Nombrado" || rol == "Coordinación";
   return (
+    
     <View style={[styles.navbar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-
+      
       <NavItem icon="home" label="Inicio" onPress={() => navigation.navigate('Home')} />
 
       <NavItem icon="flag" label="Tribu" onPress={() => navigation.navigate('Tribu')} />
+        {/* SOLO NOMBRADOS */}
+      {esNombrado && curso == 'Sinaí' && (
+        <NavItem icon="ribbon" label="Sinaí" onPress={() => navigation.navigate('Sinai')} />
+      )}
       {/* SOLO COMITÉ ASISTENCIA */}
       {comite === 'Asistencia' && (
         <NavItem icon="bookmark" label="Asistencia" onPress={() => navigation.navigate('AsistenciaMenu')} />
       )}
       
-        <NavItem icon="star" label="Puntos" onPress={() => navigation.navigate('Puntos')} />
-    
-
       <NavItem icon="wallet" label="Multas" onPress={() => navigation.navigate('Multas')} />
 
       {/* SOLO COORDINACIÓN*/}

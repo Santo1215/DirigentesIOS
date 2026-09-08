@@ -6,6 +6,7 @@ import { API_URL } from '../api';
 import WaveBackground from '../components/WaveBackground';
 import { UserContext } from '../context/UserContext';
 import ModalProximamente from '../components/ModalProximamente';
+import SectionTitle from '../components/TituloSeccion';
 
 export default function Puntos({ navigation }) {
   const { user } = useContext(UserContext);
@@ -85,9 +86,8 @@ export default function Puntos({ navigation }) {
   return (
     <View style={styles.container}>
       <WaveBackground />
-      <View style={styles.titleBox}>
-        <Text style={styles.title}>Puntos</Text>
-      </View>
+      <SectionTitle title="Puntos" showBackButton={true} onBackPress={() => navigation.goBack()} />
+      
 
       {/* Selector cantidad - solo comité Puntos */}
       {canEdit && (
@@ -133,20 +133,7 @@ export default function Puntos({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-
-  titleBox: {
-    backgroundColor: '#1E2F57',
-    borderRadius: 30,
-    margin: 20,
-    paddingVertical: 14,
-  },
-  title: {
-    color: '#fff',
-    textAlign: 'center',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-
+  
   selector: {
     flexDirection: 'row',
     alignSelf: 'center',

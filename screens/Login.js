@@ -4,7 +4,6 @@ import { API_URL } from '../api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
-import * as Notifications from 'expo-notifications';
 import {
   StyleSheet, Text, View, TextInput,
   TouchableOpacity, Image, Dimensions,
@@ -62,37 +61,6 @@ const registrarPushTokenWeb = async (authToken) => {
     console.log('✅ Suscripción web registrada');
   } catch (err) {
     console.log('⚠️ No se pudo registrar la suscripción web:', err.message);
-  }
-};
-
-/* Registrar push token en el backend (silencioso, no bloquea login) */
-const registrarPushToken = async (authToken) => {
-  if (Platform.OS === 'web') return registrarPushTokenWeb(authToken);
-  try {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-    if (finalStatus !== 'granted') return;
-
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: '74f86b79-7475-4aa0-8400-9c6253e2095e',
-    });
-    const pushToken = tokenData.data;
-
-    await fetch(`${API_URL}/push-token`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({ token: pushToken }),
-    });
-    console.log('✅ Push token registrado:', pushToken);
-  } catch (err) {
-    console.log('⚠️ No se pudo registrar push token:', err.message);
   }
 };
 
@@ -162,7 +130,7 @@ function LoginContent({ navigation }) {
       }
       await AsyncStorage.setItem('token', data.token);
       setUser({ dirigente: data.dirigente });
-      registrarPushToken(data.token);
+      registrarPushTokenWeb(data.token);
       navigation.replace('Home');
     } catch (error) {
       setErrorMsg('Error de conexión');
@@ -196,7 +164,7 @@ function LoginContent({ navigation }) {
 
       await AsyncStorage.setItem('token', data.token);
       setUser({ dirigente: data.dirigente });
-      registrarPushToken(data.token);
+      registrarPushTokenWeb(data.token);
 
       // Preguntar biometría ANTES de navegar, solo en móvil
       if (Platform.OS !== 'web') {
