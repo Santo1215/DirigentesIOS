@@ -12,20 +12,22 @@ import { UserContext } from '../context/UserContext';
 
 export default function InventarioScreen({ navigation }) {
   const { user } = useContext(UserContext);
-  const [inventario, setInventario] = useState([]);
+  const [asignados, setAsignados] = useState([]);
+  const [todosMateriales, setTodosMateriales] = useState([]);
   const [dirigentes, setDirigentes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
 
-  // Modal para agregar nuevo material
-  const [modalVisible, setModalVisible] = useState(false);
-  const [nombreMaterial, setNombreMaterial] = useState('');
-  const [cantidad, setCantidad] = useState('');
+  const [modalAsignarVisible, setModalAsignarVisible] = useState(false);
+  const [modalAccionesVisible, setModalAccionesVisible] = useState(false);
+  const [modalCrearVisible, setModalCrearVisible] = useState(false);
 
-  // Modal para acciones sobre material existente
-  const [actionModalVisible, setActionModalVisible] = useState(false);
-  const [selectedMaterial, setSelectedMaterial] = useState(null);
+  const [selectedAsignacion, setSelectedAsignacion] = useState(null);
   const [cantEdit, setCantEdit] = useState(0);
+  const [cantidadAsignar, setCantidadAsignar] = useState('');
+  const [materialSeleccionado, setMaterialSeleccionado] = useState(null);
+  const [nombreNuevo, setNombreNuevo] = useState('');
+  const [cantidadNuevo, setCantidadNuevo] = useState('');
 
   useEffect(() => {
     AsyncStorage.getItem('token').then(setToken);
@@ -33,26 +35,42 @@ export default function InventarioScreen({ navigation }) {
 
   useEffect(() => {
     if (token) {
-      cargarInventario();
+      cargarAsignados();
+      cargarTodosMateriales();
       cargarDirigentes();
     }
   }, [token]);
 
-  const cargarInventario = async () => {
+  const cargarAsignados = async () => {
     try {
       const res = await fetch(`${API_URL}/materiales`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
       if (Array.isArray(data)) {
-        setInventario(data);
+        setAsignados(data);
       } else {
-        setInventario([]);
+        setAsignados([]);
       }
     } catch (error) {
       console.error('Error al cargar inventario:', error);
+      setAsignados([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const cargarTodosMateriales = async () => {
+    try {
+      const res = await fetch(`${API_URL}/materiales`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTodosMateriales(Array.isArray(data) ? data : []);
+      }
+    } catch (error) {
+      console.error('Error al cargar materiales disponibles:', error);
     }
   };
 
@@ -68,11 +86,15 @@ export default function InventarioScreen({ navigation }) {
     }
   };
 
-  const guardarMaterial = async () => {
-    const cantNum = parseInt(cantidad, 10);
-    if (!nombreMaterial || isNaN(cantNum)) {
-      const msg = 'Ingresa un nombre y una cantidad válida';
-      Platform.OS === 'web' ? alert(msg) : Alert.alert('Error', msg);
+  const asignarMaterialExistente = async () => {
+    if (!materialSeleccionado) {
+      Platform.OS === 'web' ? alert('Selecciona un material') : Alert.alert('Error', 'Selecciona un material');
+      return;
+    }
+
+    const cantNum = parseInt(cantidadAsignar, 10);
+    if (isNaN(cantNum) || cantNum < 0) {
+      Platform.OS === 'web' ? alert('Ingresa una cantidad válida') : Alert.alert('Error', 'Ingresa una cantidad válida');
       return;
     }
 
@@ -84,7 +106,44 @@ export default function InventarioScreen({ navigation }) {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          nombre_material: nombreMaterial,
+          nombre_material: materialSeleccionado.nombre_material,
+          cantidad: cantNum,
+          id_dirigente: user?.dirigente?.id_dirigente || null
+        })
+      });
+
+      if (!res.ok) throw new Error('Error al asignar material');
+
+      setCantidadAsignar('');
+      setMaterialSeleccionado(null);
+      setModalAsignarVisible(false);
+      cargarAsignados();
+    } catch (error) {
+      Platform.OS === 'web' ? alert('Error al asignar material') : Alert.alert('Error', 'Error al asignar material');
+    }
+  };
+
+  const crearNuevoMaterial = async () => {
+    if (!nombreNuevo || !nombreNuevo.trim()) {
+      Platform.OS === 'web' ? alert('Ingresa un nombre') : Alert.alert('Error', 'Ingresa un nombre');
+      return;
+    }
+
+    const cantNum = parseInt(cantidadNuevo, 10);
+    if (isNaN(cantNum) || cantNum < 0) {
+      Platform.OS === 'web' ? alert('Ingresa una cantidad válida') : Alert.alert('Error', 'Ingresa una cantidad válida');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/materiales`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          nombre_material: nombreNuevo.trim(),
           cantidad: cantNum,
           id_dirigente: user?.dirigente?.id_dirigente || null
         })
@@ -92,13 +151,13 @@ export default function InventarioScreen({ navigation }) {
 
       if (!res.ok) throw new Error('Error al registrar material');
 
-      setNombreMaterial('');
-      setCantidad('');
-      setModalVisible(false);
-      cargarInventario();
+      setNombreNuevo('');
+      setCantidadNuevo('');
+      setModalCrearVisible(false);
+      cargarAsignados();
+      cargarTodosMateriales();
     } catch (error) {
-      const msg = 'Error al registrar el material';
-      Platform.OS === 'web' ? alert(msg) : Alert.alert('Error', msg);
+      Platform.OS === 'web' ? alert('Error al registrar material') : Alert.alert('Error', 'Error al registrar material');
     }
   };
 
@@ -111,15 +170,22 @@ export default function InventarioScreen({ navigation }) {
       return;
     }
 
-    setSelectedMaterial(item);
+    setSelectedAsignacion(item);
     setCantEdit(item.cantidad || 0);
-    setActionModalVisible(true);
+    setModalAccionesVisible(true);
+  };
+
+  const abrirModalAsignar = () => {
+    setMaterialSeleccionado(null);
+    setCantidadAsignar('');
+    cargarTodosMateriales();
+    setModalAsignarVisible(true);
   };
 
   const actualizarCantidad = async (nuevaCant) => {
     if (nuevaCant < 0) return;
     try {
-      const res = await fetch(`${API_URL}/materiales/${selectedMaterial.id_material}`, {
+      const res = await fetch(`${API_URL}/materiales/${selectedAsignacion.id_material}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -130,16 +196,15 @@ export default function InventarioScreen({ navigation }) {
 
       if (!res.ok) throw new Error();
       setCantEdit(nuevaCant);
-      cargarInventario();
+      cargarAsignados();
     } catch (error) {
-      const msg = 'No se pudo actualizar la cantidad';
-      Platform.OS === 'web' ? alert(msg) : Alert.alert('Error', msg);
+      Platform.OS === 'web' ? alert('No se pudo actualizar') : Alert.alert('Error', 'No se pudo actualizar');
     }
   };
 
   const transferirMaterial = async (idDirigenteNuevo) => {
     try {
-      const res = await fetch(`${API_URL}/materiales/${selectedMaterial.id_material}`, {
+      const res = await fetch(`${API_URL}/materiales/${selectedAsignacion.id_material}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -149,28 +214,26 @@ export default function InventarioScreen({ navigation }) {
       });
 
       if (!res.ok) throw new Error();
-      setActionModalVisible(false);
-      cargarInventario();
+      setModalAccionesVisible(false);
+      cargarAsignados();
     } catch (error) {
-      const msg = 'Error al reasignar el dirigente';
-      Platform.OS === 'web' ? alert(msg) : Alert.alert('Error', msg);
+      Platform.OS === 'web' ? alert('Error al reasignar') : Alert.alert('Error', 'Error al reasignar');
     }
   };
 
   const eliminarMaterial = async () => {
     const ejecutarEliminacion = async () => {
       try {
-        const res = await fetch(`${API_URL}/materiales/${selectedMaterial.id_material}`, {
+        const res = await fetch(`${API_URL}/materiales/${selectedAsignacion.id_material}`, {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` }
         });
 
         if (!res.ok) throw new Error();
-        setActionModalVisible(false);
-        cargarInventario();
+        setModalAccionesVisible(false);
+        cargarAsignados();
       } catch (error) {
-        const msg = 'No se pudo eliminar el material';
-        Platform.OS === 'web' ? alert(msg) : Alert.alert('Error', msg);
+        Platform.OS === 'web' ? alert('No se pudo eliminar') : Alert.alert('Error', 'No se pudo eliminar');
       }
     };
 
@@ -201,34 +264,99 @@ export default function InventarioScreen({ navigation }) {
       </View>
 
       <View style={styles.actionRow}>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setModalVisible(true)}>
+        <TouchableOpacity style={styles.addBtn} onPress={() => setModalAsignarVisible(true)}>
           <Ionicons name="add" size={20} color="#fff" style={{ marginRight: 6 }} />
-          <Text style={styles.addBtnText}>Agregar Material</Text>
+          <Text style={styles.addBtnText}>Añadir Material</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.addBtn, styles.addBtnSecondary]} onPress={() => setModalCrearVisible(true)}>
+          <Ionicons name="create" size={20} color="#fff" style={{ marginRight: 6 }} />
+          <Text style={styles.addBtnText}>Nuevo Material</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Tarjeta principal (Lista limpia sin fotos) */}
-      <FlatList
-        data={inventario}
-        keyExtractor={(item) => item.id_material?.toString() || Math.random().toString()}
-        contentContainerStyle={styles.listContainer}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.card} onPress={() => abrirAcciones(item)}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.materialName}>{item.nombre_material}</Text>
-              <Text style={styles.responsableText}>
-                Responsable: {item.responsable && item.responsable.trim() !== '' ? item.responsable : 'No asignado'}
-              </Text>
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Cargando inventario...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={asignados}
+          keyExtractor={(item) => item.id_material?.toString() || Math.random().toString()}
+          contentContainerStyle={styles.listContainer}
+          renderItem={({ item }) => (
+            <TouchableOpacity style={styles.card} onPress={() => abrirAcciones(item)}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.materialName}>{item.nombre_material}</Text>
+                <Text style={styles.responsableText}>
+                  Responsable: {item.responsable && item.responsable.trim() !== '' ? item.responsable : 'No asignado'}
+                </Text>
+              </View>
+              <View style={styles.badgeCantidad}>
+                <Text style={styles.badgeText}>{item.cantidad} un.</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No hay materiales registrados</Text>
+              <Text style={styles.emptySubText}>Usa "Añadir Material" para agregar</Text>
             </View>
-            <View style={styles.badgeCantidad}>
-              <Text style={styles.badgeText}>{item.cantidad} un.</Text>
-            </View>
-          </TouchableOpacity>
-        )}
-      />
+          }
+        />
+      )}
 
-      {/* Modal para crear material */}
-      <Modal transparent animationType="fade" visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
+      {/* Modal Asignar Material Existente */}
+      <Modal transparent animationType="fade" visible={modalAsignarVisible} onRequestClose={() => setModalAsignarVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>Añadir Material Existente</Text>
+
+            <ScrollView style={styles.catalogList}>
+              {todosMateriales.length === 0 ? (
+                <Text style={styles.emptyCatalogText}>No hay materiales en el sistema</Text>
+              ) : (
+                todosMateriales.map((mat) => (
+                  <TouchableOpacity
+                    key={mat.id_material}
+                    style={[
+                      styles.catalogItem,
+                      materialSeleccionado?.id_material === mat.id_material && styles.catalogItemSelected
+                    ]}
+                    onPress={() => setMaterialSeleccionado(mat)}
+                  >
+                    <Text style={styles.catalogItemText}>{mat.nombre_material}</Text>
+                    <Text style={styles.catalogItemDesc}>Cantidad disponible: {mat.cantidad}</Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Cantidad a asignar"
+              placeholderTextColor="#888"
+              keyboardType="numeric"
+              value={cantidadAsignar}
+              onChangeText={setCantidadAsignar}
+            />
+
+            <TouchableOpacity style={styles.saveBtn} onPress={asignarMaterialExistente}>
+              <Text style={styles.saveBtnText}>Asignar</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => {
+              setModalAsignarVisible(false);
+              setMaterialSeleccionado(null);
+              setCantidadAsignar('');
+            }}>
+              <Text style={styles.cancelBtnText}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Crear Nuevo Material */}
+      <Modal transparent animationType="fade" visible={modalCrearVisible} onRequestClose={() => setModalCrearVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>Nuevo Material</Text>
@@ -237,8 +365,8 @@ export default function InventarioScreen({ navigation }) {
               style={styles.input}
               placeholder="Nombre del material"
               placeholderTextColor="#888"
-              value={nombreMaterial}
-              onChangeText={setNombreMaterial}
+              value={nombreNuevo}
+              onChangeText={setNombreNuevo}
             />
 
             <TextInput
@@ -246,28 +374,31 @@ export default function InventarioScreen({ navigation }) {
               placeholder="Cantidad"
               placeholderTextColor="#888"
               keyboardType="numeric"
-              value={cantidad}
-              onChangeText={setCantidad}
+              value={cantidadNuevo}
+              onChangeText={setCantidadNuevo}
             />
 
-            <TouchableOpacity style={styles.saveBtn} onPress={guardarMaterial}>
+            <TouchableOpacity style={styles.saveBtn} onPress={crearNuevoMaterial}>
               <Text style={styles.saveBtnText}>Guardar</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => {
+              setModalCrearVisible(false);
+              setNombreNuevo('');
+              setCantidadNuevo('');
+            }}>
               <Text style={styles.cancelBtnText}>Cancelar</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Modal de acciones (Las fotos SÍ van dentro de este reasignar dirigente) */}
-      <Modal transparent animationType="slide" visible={actionModalVisible} onRequestClose={() => setActionModalVisible(false)}>
+      {/* Modal Acciones */}
+      <Modal transparent animationType="slide" visible={modalAccionesVisible} onRequestClose={() => setModalAccionesVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { maxHeight: '80%' }]}>
-            <Text style={styles.modalTitle}>{selectedMaterial?.nombre_material}</Text>
+            <Text style={styles.modalTitle}>{selectedAsignacion?.nombre_material}</Text>
 
-            {/* Ajustar Cantidad */}
             <Text style={styles.subTitle}>Modificar Cantidad</Text>
             <View style={styles.counterRow}>
               <TouchableOpacity style={styles.counterBtn} onPress={() => actualizarCantidad(cantEdit - 1)}>
@@ -279,7 +410,6 @@ export default function InventarioScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            {/* Reasignar Dirigente (CON FOTOS) */}
             <Text style={[styles.subTitle, { marginTop: 15 }]}>Reasignar Dirigente</Text>
             <ScrollView style={styles.dirigenteList}>
               {dirigentes.map((dir) => (
@@ -287,7 +417,7 @@ export default function InventarioScreen({ navigation }) {
                   key={dir.id_dirigente}
                   style={[
                     styles.dirigenteItem,
-                    selectedMaterial?.id_dirigente === dir.id_dirigente && styles.dirigenteSelected
+                    selectedAsignacion?.id_dirigente === dir.id_dirigente && styles.dirigenteSelected
                   ]}
                   onPress={() => transferirMaterial(dir.id_dirigente)}
                 >
@@ -306,13 +436,12 @@ export default function InventarioScreen({ navigation }) {
               ))}
             </ScrollView>
 
-            {/* Eliminar Material */}
             <TouchableOpacity style={styles.deleteBtn} onPress={eliminarMaterial}>
               <Ionicons name="trash-outline" size={18} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.deleteBtnText}>Eliminar Material</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setActionModalVisible(false)}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalAccionesVisible(false)}>
               <Text style={styles.cancelBtnText}>Cerrar</Text>
             </TouchableOpacity>
           </View>
@@ -326,7 +455,7 @@ export default function InventarioScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
-  actionRow: { paddingHorizontal: 16, marginBottom: 10 },
+  actionRow: { paddingHorizontal: 16, marginBottom: 10, gap: 8 },
   addBtn: {
     backgroundColor: '#FFA726',
     flexDirection: 'row',
@@ -337,8 +466,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 2,
   },
+  addBtnSecondary: {
+    backgroundColor: '#22335D',
+  },
   addBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 40 },
+  loadingText: { fontSize: 16, color: '#666' },
   listContainer: { paddingHorizontal: 16, paddingBottom: 90 },
+  emptyContainer: { alignItems: 'center', marginTop: 60, gap: 8 },
+  emptyText: { fontSize: 16, fontWeight: '600', color: '#666' },
+  emptySubText: { fontSize: 14, color: '#888' },
   card: {
     backgroundColor: '#fff',
     padding: 14,
@@ -381,6 +518,38 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 12,
     backgroundColor: '#fafafa',
+  },
+  catalogList: {
+    width: '100%',
+    maxHeight: 160,
+    borderWidth: 1,
+    borderColor: '#eee',
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  catalogItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  catalogItemSelected: {
+    backgroundColor: '#e3f2fd',
+  },
+  catalogItemText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+  },
+  catalogItemDesc: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
+  emptyCatalogText: {
+    fontSize: 14,
+    color: '#888',
+    padding: 12,
+    textAlign: 'center',
   },
   counterRow: {
     flexDirection: 'row',

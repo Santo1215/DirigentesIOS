@@ -64,6 +64,8 @@ export default function Tribu({ navigation }) {
       ? (tribuActivaNormal?.drive || null)
       : (user?.dirigente?.drive || null);
 
+  const colorTribuActiva = tribuSeleccionada?.color_hex || tribuActivaNormal?.color_hex || '#FF8C42';
+
   const CARGOS = ['Exodito', 'Líder', 'Subjefe', 'Jefe'];
   const [modalEditarVisible, setModalEditarVisible] = useState(false);
   const [exoditoSeleccionado, setExoditoSeleccionado] = useState(null);
@@ -265,7 +267,7 @@ export default function Tribu({ navigation }) {
     const activo = modo === tipo;
     return (
       <TouchableOpacity
-        style={[styles.modoBtn, activo && styles.modoBtnActivo]}
+        style={[styles.modoBtn, activo && { backgroundColor: colorTribuActiva }]}
         onPress={() => setModo(tipo)}
         activeOpacity={0.7}
       >
@@ -288,7 +290,7 @@ export default function Tribu({ navigation }) {
           onPress={() => setModalTribusVisible(true)}
           activeOpacity={0.8}
         >
-          <Ionicons name="people-outline" size={20} color="#FF8C42" />
+          <Ionicons name="people-outline" size={20} color={colorTribuActiva} />
           <Text style={styles.selectorTribuText}>
             {tribuSeleccionada ? tribuSeleccionada.nombre : 'Elige una tribu'}
           </Text>
@@ -304,7 +306,10 @@ export default function Tribu({ navigation }) {
             return (
               <TouchableOpacity
                 key={t.id_tribu}
-                style={[styles.tribuTab, activa && styles.tribuTabActiva]}
+                style={[
+                  styles.tribuTab,
+                  activa && { backgroundColor: t.color_hex || colorTribuActiva, borderColor: t.color_hex || colorTribuActiva }
+                ]}
                 onPress={() => setTribuActivaNormal(t)}
                 activeOpacity={0.8}
               >
@@ -407,14 +412,14 @@ export default function Tribu({ navigation }) {
 
       {/* Botones Flotantes */}
       {modo === 'asistencia' && (
-        <TouchableOpacity style={styles.btnFlotante} onPress={enviarAsistencia} activeOpacity={0.85}>
+        <TouchableOpacity style={[styles.btnFlotante, { backgroundColor: colorTribuActiva, shadowColor: colorTribuActiva }]} onPress={enviarAsistencia} activeOpacity={0.85}>
           <Ionicons name="send" size={20} color="#fff" />
           <Text style={styles.btnFlotanteText}>Enviar Asistencia</Text>
         </TouchableOpacity>
       )}
 
       {modo === 'editar' && (
-        <TouchableOpacity style={styles.btnFlotante} onPress={agregarNuevoExodito} activeOpacity={0.85}>
+        <TouchableOpacity style={[styles.btnFlotante, { backgroundColor: colorTribuActiva, shadowColor: colorTribuActiva }]} onPress={agregarNuevoExodito} activeOpacity={0.85}>
           <Ionicons name="add" size={24} color="#fff" />
           <Text style={styles.btnFlotanteText}>Nuevo Exodito</Text>
         </TouchableOpacity>
@@ -510,7 +515,10 @@ export default function Tribu({ navigation }) {
                 <TouchableOpacity
                   style={[
                     styles.tribusListItem,
-                    tribuSeleccionada?.id_tribu === item.id_tribu && styles.tribusListItemActivo,
+                    tribuSeleccionada?.id_tribu === item.id_tribu && {
+                      backgroundColor: item.color_hex || colorTribuActiva,
+                      borderColor: item.color_hex || colorTribuActiva,
+                    },
                   ]}
                   onPress={() => {
                     setTribuSeleccionada(item);

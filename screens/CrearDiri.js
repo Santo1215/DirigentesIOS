@@ -10,9 +10,11 @@ import {
   Platform
 } from 'react-native';
 import { API_URL } from '../api';
+import SectionTitle from '../components/TituloSeccion';
 
 export default function CrearDiri({ navigation }) {
 
+  const [rolSeleccionado, setRolSeleccionado] = useState('Levitando');
   const [form, setForm] = useState({
     nombre: '',
     segundo_nombre: '',
@@ -41,7 +43,7 @@ export default function CrearDiri({ navigation }) {
           nombre: form.nombre,
           segundo_nombre: form.segundo_nombre || '',
           apellido: form.apellido,
-          rol: 'Levitando',
+          rol: rolSeleccionado,
           comite: null,
           id_tribu: null,
         }),
@@ -50,7 +52,7 @@ export default function CrearDiri({ navigation }) {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMsg(data.message || 'Error al crear dirigente');
+        setErrorMsg(data.message || 'Error al crear');
         return;
       }
 
@@ -64,18 +66,34 @@ export default function CrearDiri({ navigation }) {
     }
   };
 
+  const esAsesor = rolSeleccionado === 'Asesoría';
+
   return (
     <View style={styles.contendor}>
       <ScrollView contentContainerStyle={styles.container}>
-        {/* Botón de volver simple */}
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Text style={styles.backIcon}>←</Text>
-        </TouchableOpacity>
+        <SectionTitle title={esAsesor ? 'Crear Asesor' : 'Crear Dirigente'} showBackButton={true} onBackPress={() => navigation.goBack()} />
 
-        <Text style={styles.title}>Crear Dirigente</Text>
+        <View style={styles.selectorContainer}>
+          <TouchableOpacity
+            style={[styles.selectorBtn, rolSeleccionado === 'Levitando' && styles.selectorBtnActive]}
+            onPress={() => setRolSeleccionado('Levitando')}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.selectorBtnText, rolSeleccionado === 'Levitando' && styles.selectorBtnTextActive]}>
+              Dirigente
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.selectorBtn, rolSeleccionado === 'Asesoría' && styles.selectorBtnActiveAsesor]}
+            onPress={() => setRolSeleccionado('Asesoría')}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.selectorBtnText, rolSeleccionado === 'Asesoría' && styles.selectorBtnTextActiveAsesor]}>
+              Asesor
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <TextInput
           placeholder="Nombre"
@@ -97,14 +115,17 @@ export default function CrearDiri({ navigation }) {
           onChangeText={(v) => handleChange('apellido', v)}
         />
 
-        {/* INFO CLARA */}
         <Text style={styles.info}>
-          El dirigente se crea con rol <Text style={{ fontWeight: 'bold' }}>Levitando</Text>.
-          Comité y tribu se asignan posteriormente.
+          {esAsesor
+            ? 'El usuario se crea con rol funcional Asesoría. No participa en métricas de asistencia, multas ni reportes de dirigentes.'
+            : 'El dirigente se crea con rol Levitando. Comité y tribu se asignan posteriormente.'}
         </Text>
 
-        <TouchableOpacity style={styles.button} onPress={crearDirigente}>
-          <Text style={styles.buttonText}>Crear Dirigente</Text>
+        <TouchableOpacity
+          style={[styles.button, esAsesor && styles.buttonAsesor]}
+          onPress={crearDirigente}
+        >
+          <Text style={styles.buttonText}>{esAsesor ? 'Crear Asesor' : 'Crear Dirigente'}</Text>
         </TouchableOpacity>
 
         {errorMsg ? (
@@ -117,13 +138,17 @@ export default function CrearDiri({ navigation }) {
       <Modal transparent animationType="fade" visible={credsModal} onRequestClose={() => setCredsModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>✅ Dirigente creado</Text>
+            <Text style={styles.modalTitle}>
+              ✅ {esAsesor ? 'Asesor creado' : 'Dirigente creado'}
+            </Text>
             <Text style={styles.modalLabel}>Usuario</Text>
             <Text style={styles.modalValue}>{credsData?.usuario}</Text>
             <Text style={styles.modalLabel}>Contraseña</Text>
             <Text style={styles.modalValue}>{credsData?.contrasena}</Text>
             <Text style={styles.modalLabel}>Rol</Text>
-            <Text style={styles.modalValue}>Levitando</Text>
+            <Text style={styles.modalValue}>{credsData?.rol}</Text>
+            <Text style={styles.modalLabel}>Tipo</Text>
+            <Text style={styles.modalValue}>{esAsesor ? 'Asesor' : 'Dirigente'}</Text>
             <Text style={[styles.modalLabel, { marginTop: 10, color: '#888', fontSize: 12 }]}>
               QR generado automáticamente
             </Text>
@@ -144,22 +169,40 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     flex: 1,
   },
-  // Botón de volver
-  backButton: {
-    alignSelf: 'flex-start',
-    marginBottom: 0,
-    padding: 10,
+  selectorContainer: {
+    flexDirection: 'row',
+    marginBottom: 20,
+    gap: 10,
   },
-  backIcon: {
-    fontSize: 40,
-    color: '#F5A300',
-    fontWeight: 'bold',
+  selectorBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFF',
+    alignItems: 'center',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 25,
-    textAlign: 'center',
+  selectorBtnActive: {
+    borderColor: '#FF8C42',
+    backgroundColor: '#FFF3E0',
+  },
+  selectorBtnActiveAsesor: {
+    borderColor: '#2563EB',
+    backgroundColor: '#EFF6FF',
+  },
+  selectorBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  selectorBtnTextActive: {
+    color: '#FF8C42',
+    fontWeight: '700',
+  },
+  selectorBtnTextActiveAsesor: {
+    color: '#2563EB',
+    fontWeight: '700',
   },
   input: {
     borderWidth: 1,
@@ -180,6 +223,9 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: 'center',
     marginTop: 10,
+  },
+  buttonAsesor: {
+    backgroundColor: '#2563EB',
   },
   buttonText: {
     fontWeight: 'bold',

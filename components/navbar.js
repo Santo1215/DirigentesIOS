@@ -17,8 +17,10 @@ export default function BottomNav({ navigation }) {
     <View style={[styles.navbar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       
       <NavItem icon="home" label="Inicio" onPress={() => navigation.navigate('Home')} />
-
-      <NavItem icon="flag" label="Tribu" onPress={() => navigation.navigate('Tribu')} />
+      
+      {rol !== 'Asesoría' && (
+        <NavItem icon="flag" label="Tribu" onPress={() => navigation.navigate('Tribu')} />
+      )}
         {/* SOLO NOMBRADOS */}
       {esNombrado && curso == 'Sinaí' && (
         <NavItem icon="ribbon" label="Sinaí" onPress={() => navigation.navigate('Sinai')} />
@@ -27,9 +29,9 @@ export default function BottomNav({ navigation }) {
       {comite === 'Asistencia' && (
         <NavItem icon="bookmark" label="Asistencia" onPress={() => navigation.navigate('AsistenciaMenu')} />
       )}
-      
-      <NavItem icon="wallet" label="Multas" onPress={() => navigation.navigate('Multas')} />
-
+      {rol !== 'Asesoría' && (
+        <NavItem icon="wallet" label="Multas" onPress={() => navigation.navigate('Multas')} />
+      )}
       {/* SOLO COORDINACIÓN*/}
       {rol === 'Coordinación' && (
         <NavItem icon="man" label="Diris" onPress={() => navigation.navigate('Diris')} />

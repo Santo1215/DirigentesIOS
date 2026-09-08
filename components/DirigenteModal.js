@@ -134,6 +134,8 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
 
   if (!dirigente) return null;
 
+  const esAsesor = dirigente.rol === 'Asesoría';
+
   return (
     <Modal transparent visible={visible} animationType="fade">
       <View style={styles.overlay}>
@@ -151,80 +153,102 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
           <Text style={styles.title}>
             {dirigente.nombre} {dirigente.apellido}
           </Text>
-          
-          <Picker selectedValue={rol} onValueChange={setRol}>
-            <Picker.Item label="Seleccionar rol" value="" />
-            <Picker.Item label="Coordinación" value="Coordinación" />
-            <Picker.Item label="Nombrado" value="Nombrado" />
-            <Picker.Item label="En servicio" value="En servicio" />
-            <Picker.Item label="Dirigente" value="Dirigente" />
-            <Picker.Item label="Levitando" value="Levitando" />
-          </Picker>
 
-          {rol === "Coordinación" && (
-            <Text style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>
-              El comité es automático para este rol
-            </Text>
+          {esAsesor ? (
+            <View style={styles.asesorContainer}>
+              <Text style={styles.asesorText}>Rol: Asesoría</Text>
+              <Text style={styles.asesorSubText}>Los asesores no participan en métricas de asistencia, multas ni reportes.</Text>
+            </View>
+          ) : (
+            <>
+              <Picker selectedValue={rol} onValueChange={setRol}>
+                <Picker.Item label="Seleccionar rol" value="" />
+                <Picker.Item label="Coordinación" value="Coordinación" />
+                <Picker.Item label="Nombrado" value="Nombrado" />
+                <Picker.Item label="En servicio" value="En servicio" />
+                <Picker.Item label="Dirigente" value="Dirigente" />
+                <Picker.Item label="Levitando" value="Levitando" />
+              </Picker>
+
+              {rol === "Coordinación" && (
+                <Text style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>
+                  El comité es automático para este rol
+                </Text>
+              )}
+
+              <Text style={styles.pickerLabel}>Comité</Text>
+              <Picker selectedValue={comite} onValueChange={setComite}
+                enabled={!["Coordinación"].includes(rol)}>
+                <Picker.Item label="Seleccionar comité" value="" />
+                <Picker.Item label="Asistencia" value="Asistencia" />
+                <Picker.Item label="Religioso" value="Religioso" />
+                <Picker.Item label="Puntos" value="Puntos" />
+                <Picker.Item label="Integración" value="Integración" />
+                <Picker.Item label="Redes" value="Redes" />
+              </Picker>
+
+              <Text style={styles.pickerLabel}>Tribu</Text>
+              <Picker selectedValue={idTribu} onValueChange={value => setIdTribu(value)}>
+                <Picker.Item label="Seleccionar tribu" value={0} />
+                {tribusOrdenadas.map(t => (
+                  <Picker.Item
+                    key={t.id_tribu}
+                    label={t.nombre}
+                    value={Number(t.id_tribu)}
+                  />
+                ))}
+              </Picker>
+
+              <Text style={styles.pickerLabel}>Tribu secundaria</Text>
+              <Picker selectedValue={idTribuSecundaria} onValueChange={value => setIdTribuSecundaria(value)}>
+                <Picker.Item label="Ninguna" value={0} />
+                {tribusOrdenadas
+                  .filter(t => Number(t.id_tribu) !== idTribu)
+                  .map(t => (
+                    <Picker.Item
+                      key={t.id_tribu}
+                      label={t.nombre}
+                      value={Number(t.id_tribu)}
+                    />
+                  ))}
+              </Picker>
+              <Text style={styles.pickerLabel}>Curso</Text>
+              <Picker selectedValue={curso} onValueChange={setCurso}>
+                <Picker.Item label="Seleccionar curso" value="" />
+                <Picker.Item label="Sinaí" value="Sinaí" />
+                <Picker.Item label="Ágape" value="Ágape" />
+                <Picker.Item label="Ajaraí" value="Ajaraí" />
+                <Picker.Item label="Iniciados" value="Iniciados" />
+              </Picker>
+            </>
           )}
 
-          <Text style={styles.pickerLabel}>Comité</Text>
-          <Picker selectedValue={comite} onValueChange={setComite}
-            enabled={!["Coordinación"].includes(rol)}>
-            <Picker.Item label="Seleccionar comité" value="" />
-            <Picker.Item label="Asistencia" value="Asistencia" />
-            <Picker.Item label="Religioso" value="Religioso" />
-            <Picker.Item label="Puntos" value="Puntos" />
-            <Picker.Item label="Integración" value="Integración" />
-            <Picker.Item label="Redes" value="Redes" />
-          </Picker>
-
-          <Text style={styles.pickerLabel}>Tribu</Text>
-          <Picker selectedValue={idTribu} onValueChange={value => setIdTribu(value)}>
-            <Picker.Item label="Seleccionar tribu" value={0} />
-            {tribusOrdenadas.map(t => (
-              <Picker.Item
-                key={t.id_tribu}
-                label={t.nombre}
-                value={Number(t.id_tribu)}
-              />
-            ))}
-          </Picker>
-
-          <Text style={styles.pickerLabel}>Tribu secundaria</Text>
-          <Picker selectedValue={idTribuSecundaria} onValueChange={value => setIdTribuSecundaria(value)}>
-            <Picker.Item label="Ninguna" value={0} />
-            {tribusOrdenadas
-              .filter(t => Number(t.id_tribu) !== idTribu)
-              .map(t => (
-                <Picker.Item
-                  key={t.id_tribu}
-                  label={t.nombre}
-                  value={Number(t.id_tribu)}
-                />
-              ))}
-          </Picker>
-          <Text style={styles.pickerLabel}>Curso</Text>
-          <Picker selectedValue={curso} onValueChange={setCurso}>
-            <Picker.Item label="Seleccionar curso" value="" />
-            <Picker.Item label="Sinaí" value="Sinaí" />
-            <Picker.Item label="Ágape" value="Ágape" />
-            <Picker.Item label="Ajaraí" value="Ajaraí" />
-            <Picker.Item label="Iniciados" value="Iniciados" />
-          </Picker>
-
           <View style={styles.buttons}>
-            <TouchableOpacity onPress={onClose} style={styles.cancel}>
-              <Text>Cancelar</Text>
-            </TouchableOpacity>
+            {esAsesor ? (
+              <>
+                <TouchableOpacity onPress={onClose} style={styles.cancel}>
+                  <Text>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={eliminarDirigente} style={styles.delete}>
+                  <Text style={styles.deleteText}>Eliminar</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity onPress={onClose} style={styles.cancel}>
+                  <Text>Cancelar</Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity onPress={guardarCambios} style={styles.save}>
-              <Text style={{ color: '#fff', fontWeight: 'bold' }}>Guardar</Text>
-            </TouchableOpacity>
+                <TouchableOpacity onPress={guardarCambios} style={styles.save}>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Guardar</Text>
+                </TouchableOpacity>
 
-            {/* ELIMINAR */}
-            <TouchableOpacity onPress={eliminarDirigente} style={styles.delete}>
-              <Text style={styles.deleteText}>Eliminar dirigente</Text>
-            </TouchableOpacity>
+                {/* ELIMINAR */}
+                <TouchableOpacity onPress={eliminarDirigente} style={styles.delete}>
+                  <Text style={styles.deleteText}>Eliminar dirigente</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
 
         </View>
@@ -293,6 +317,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFE5E5',
     alignItems: 'center',
   },
+  deleteFull: {
+    flex: 1,
+  },
   deleteText: {
     color: '#C0392B',
     fontWeight: 'bold',
@@ -304,5 +331,23 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 2,
     marginLeft: 2,
+  },
+  asesorContainer: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    padding: 14,
+    marginBottom: 10,
+  },
+  asesorText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0369A1',
+    marginBottom: 4,
+  },
+  asesorSubText: {
+    fontSize: 13,
+    color: '#0C4A6E',
   },
 });
