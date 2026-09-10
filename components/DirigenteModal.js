@@ -1,9 +1,100 @@
-import { Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Platform, Image } from 'react-native';
-import { useState, useEffect } from 'react';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, Alert, Platform, Image, ScrollView, Dimensions } from 'react-native';
+import { useState, useEffect, useMemo } from 'react';
 import { API_URL } from '../api';
-import { Picker } from '@react-native-picker/picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const MODAL_MAX_HEIGHT = SCREEN_HEIGHT * 0.8;
+const SCROLL_MAX_HEIGHT = MODAL_MAX_HEIGHT - 230;
+
+const rolOptions = [
+  { label: 'Seleccionar rol', value: '' },
+  { label: 'Coordinación', value: 'Coordinación' },
+  { label: 'Nombrado', value: 'Nombrado' },
+  { label: 'En servicio', value: 'En servicio' },
+  { label: 'Dirigente', value: 'Dirigente' },
+  { label: 'Levitando', value: 'Levitando' },
+];
+
+const comiteOptions = [
+  { label: 'Seleccionar comité', value: '' },
+  { label: 'Asistencia', value: 'Asistencia' },
+  { label: 'Religioso', value: 'Religioso' },
+  { label: 'Puntos', value: 'Puntos' },
+  { label: 'Integración', value: 'Integración' },
+  { label: 'Redes', value: 'Redes' },
+];
+
+const cursoOptions = [
+  { label: 'Seleccionar curso', value: '' },
+  { label: 'Sinaí', value: 'Sinaí' },
+  { label: 'Ágape', value: 'Ágape' },
+  { label: 'Ajaraí', value: 'Ajaraí' },
+  { label: 'Iniciados', value: 'Iniciados' },
+];
+
+function CustomSelect({ label, value, options, onSelect, disabled }) {
+  const [modalVisible, setModalVisible] = useState(false);
+  const selectedLabel = options.find(o => o.value === value)?.label || 'Seleccionar';
+  const hasValue = value !== '' && value !== 0 && value !== null && value !== undefined;
+
+  return (
+    <>
+      <Text style={styles.pickerLabel}>{label}</Text>
+      <TouchableOpacity
+        style={[
+          styles.customSelect,
+          !hasValue && styles.customSelectPlaceholder,
+          disabled && styles.customSelectDisabled,
+        ]}
+        onPress={() => !disabled && setModalVisible(true)}
+        activeOpacity={0.8}
+      >
+        <Text style={{ color: hasValue ? '#333' : '#999', flex: 1, fontSize: 15 }}>
+          {selectedLabel}
+        </Text>
+        <Ionicons name="chevron-down" size={16} color={disabled ? '#ccc' : '#999'} />
+      </TouchableOpacity>
+
+      <Modal transparent animationType="fade" visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
+        <TouchableOpacity
+          style={styles.selectOverlay}
+          activeOpacity={1}
+          onPress={() => setModalVisible(false)}
+        >
+          <View style={styles.selectModalContent}>
+            <View style={styles.selectModalHandle} />
+            <Text style={styles.selectModalTitle}>{label}</Text>
+            <ScrollView
+              style={styles.selectModalScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              {options.map((opt) => (
+                <TouchableOpacity
+                  key={String(opt.value)}
+                  style={[styles.selectOption, value === opt.value && styles.selectOptionActive]}
+                  onPress={() => {
+                    onSelect(opt.value);
+                    setModalVisible(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[
+                    styles.selectOptionText,
+                    value === opt.value && styles.selectOptionTextActive,
+                  ]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </>
+  );
+}
 
 export default function DirigenteModal({ visible, dirigente, onClose, onSaved }) {
   const [rol, setRol] = useState('');
@@ -12,12 +103,26 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
   const [idTribuSecundaria, setIdTribuSecundaria] = useState(0);
   const [curso, setCurso] = useState('');
   const [tribus, setTribus] = useState([]);
-  const [tribusOrdenadas, setTribusOrdenadas] = useState([]);
 
-  useEffect(() => {
-    const tribusOrdenadas = [...tribus].sort((a, b) => a.id_tribu - b.id_tribu);
-    setTribusOrdenadas(tribusOrdenadas);
-  }, [tribus]);
+  const tribusOrdenadas = useMemo(
+    () => [...tribus].sort((a, b) => a.id_tribu - b.id_tribu),
+    [tribus]
+  );
+
+  const tribuOptions = useMemo(
+    () => [{ label: 'Seleccionar tribu', value: 0 }, ...tribusOrdenadas.map(t => ({ label: t.nombre, value: Number(t.id_tribu) }))],
+    [tribusOrdenadas]
+  );
+
+  const tribuSecundariaOptions = useMemo(
+    () => [
+      { label: 'Ninguna', value: 0 },
+      ...tribusOrdenadas
+        .filter(t => Number(t.id_tribu) !== Number(idTribu))
+        .map(t => ({ label: t.nombre, value: Number(t.id_tribu) })),
+    ],
+    [tribusOrdenadas, idTribu]
+  );
 
   useEffect(() => {
     if (["Coordinación"].includes(rol)) {
@@ -135,6 +240,7 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
   if (!dirigente) return null;
 
   const esAsesor = dirigente.rol === 'Asesoría';
+  const comiteDisabled = ["Coordinación"].includes(rol);
 
   return (
     <Modal transparent visible={visible} animationType="fade">
@@ -154,98 +260,87 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
             {dirigente.nombre} {dirigente.apellido}
           </Text>
 
-          {esAsesor ? (
-            <View style={styles.asesorContainer}>
-              <Text style={styles.asesorText}>Rol: Asesoría</Text>
-              <Text style={styles.asesorSubText}>Los asesores no participan en métricas de asistencia, multas ni reportes.</Text>
-            </View>
-          ) : (
-            <>
-              <Picker selectedValue={rol} onValueChange={setRol}>
-                <Picker.Item label="Seleccionar rol" value="" />
-                <Picker.Item label="Coordinación" value="Coordinación" />
-                <Picker.Item label="Nombrado" value="Nombrado" />
-                <Picker.Item label="En servicio" value="En servicio" />
-                <Picker.Item label="Dirigente" value="Dirigente" />
-                <Picker.Item label="Levitando" value="Levitando" />
-              </Picker>
+          <ScrollView
+            style={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {esAsesor ? (
+              <View style={styles.asesorContainer}>
+                <Text style={styles.asesorText}>Rol: Asesoría</Text>
+                <Text style={styles.asesorSubText}>Los asesores no participan en métricas de asistencia, multas ni reportes.</Text>
+              </View>
+            ) : (
+              <>
+                <CustomSelect
+                  label="Rol"
+                  value={rol}
+                  options={rolOptions}
+                  onSelect={setRol}
+                />
 
-              {rol === "Coordinación" && (
-                <Text style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>
-                  El comité es automático para este rol
-                </Text>
-              )}
+                {rol === "Coordinación" && (
+                  <Text style={styles.notaComite}>
+                    El comité es automático para este rol
+                  </Text>
+                )}
 
-              <Text style={styles.pickerLabel}>Comité</Text>
-              <Picker selectedValue={comite} onValueChange={setComite}
-                enabled={!["Coordinación"].includes(rol)}>
-                <Picker.Item label="Seleccionar comité" value="" />
-                <Picker.Item label="Asistencia" value="Asistencia" />
-                <Picker.Item label="Religioso" value="Religioso" />
-                <Picker.Item label="Puntos" value="Puntos" />
-                <Picker.Item label="Integración" value="Integración" />
-                <Picker.Item label="Redes" value="Redes" />
-              </Picker>
+                <CustomSelect
+                  label="Comité"
+                  value={comite}
+                  options={comiteOptions}
+                  onSelect={setComite}
+                  disabled={comiteDisabled}
+                />
 
-              <Text style={styles.pickerLabel}>Tribu</Text>
-              <Picker selectedValue={idTribu} onValueChange={value => setIdTribu(value)}>
-                <Picker.Item label="Seleccionar tribu" value={0} />
-                {tribusOrdenadas.map(t => (
-                  <Picker.Item
-                    key={t.id_tribu}
-                    label={t.nombre}
-                    value={Number(t.id_tribu)}
-                  />
-                ))}
-              </Picker>
+                <CustomSelect
+                  label="Tribu"
+                  value={idTribu}
+                  options={tribuOptions}
+                  onSelect={setIdTribu}
+                />
 
-              <Text style={styles.pickerLabel}>Tribu secundaria</Text>
-              <Picker selectedValue={idTribuSecundaria} onValueChange={value => setIdTribuSecundaria(value)}>
-                <Picker.Item label="Ninguna" value={0} />
-                {tribusOrdenadas
-                  .filter(t => Number(t.id_tribu) !== idTribu)
-                  .map(t => (
-                    <Picker.Item
-                      key={t.id_tribu}
-                      label={t.nombre}
-                      value={Number(t.id_tribu)}
-                    />
-                  ))}
-              </Picker>
-              <Text style={styles.pickerLabel}>Curso</Text>
-              <Picker selectedValue={curso} onValueChange={setCurso}>
-                <Picker.Item label="Seleccionar curso" value="" />
-                <Picker.Item label="Sinaí" value="Sinaí" />
-                <Picker.Item label="Ágape" value="Ágape" />
-                <Picker.Item label="Ajaraí" value="Ajaraí" />
-                <Picker.Item label="Iniciados" value="Iniciados" />
-              </Picker>
-            </>
-          )}
+                <CustomSelect
+                  label="Tribu secundaria"
+                  value={idTribuSecundaria}
+                  options={tribuSecundariaOptions}
+                  onSelect={setIdTribuSecundaria}
+                />
+
+                <CustomSelect
+                  label="Curso"
+                  value={curso}
+                  options={cursoOptions}
+                  onSelect={setCurso}
+                />
+              </>
+            )}
+          </ScrollView>
 
           <View style={styles.buttons}>
             {esAsesor ? (
               <>
-                <TouchableOpacity onPress={onClose} style={styles.cancel}>
-                  <Text>Cancelar</Text>
+                <TouchableOpacity onPress={onClose} style={styles.cancelBtn}>
+                  <Text style={styles.cancelText}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={eliminarDirigente} style={styles.delete}>
+                <TouchableOpacity onPress={eliminarDirigente} style={styles.deleteBtn}>
+                  <Ionicons name="trash-outline" size={16} color="#C0392B" />
                   <Text style={styles.deleteText}>Eliminar</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
-                <TouchableOpacity onPress={onClose} style={styles.cancel}>
-                  <Text>Cancelar</Text>
+                <TouchableOpacity onPress={onClose} style={styles.cancelBtn}>
+                  <Text style={styles.cancelText}>Cancelar</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={guardarCambios} style={styles.save}>
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Guardar</Text>
+                <TouchableOpacity onPress={guardarCambios} style={styles.saveBtn}>
+                  <Ionicons name="save-outline" size={16} color="#fff" />
+                  <Text style={styles.saveText}>Guardar</Text>
                 </TouchableOpacity>
 
-                {/* ELIMINAR */}
-                <TouchableOpacity onPress={eliminarDirigente} style={styles.delete}>
-                  <Text style={styles.deleteText}>Eliminar dirigente</Text>
+                <TouchableOpacity onPress={eliminarDirigente} style={styles.deleteBtn}>
+                  <Ionicons name="trash-outline" size={16} color="#C0392B" />
+                  <Text style={styles.deleteText}>Eliminar</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -263,18 +358,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 8,
   },
   modal: {
-    width: '85%',
+    width: '90%',
+    maxWidth: 500,
+    maxHeight: MODAL_MAX_HEIGHT,
     backgroundColor: '#fff',
     borderRadius: 20,
     padding: 20,
-    maxHeight: '90%',
+  },
+  scrollContent: {
+    maxHeight: SCROLL_MAX_HEIGHT,
   },
   avatarContainer: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: '#FFF3E0',
     alignSelf: 'center',
     alignItems: 'center',
@@ -294,43 +394,88 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 15,
     textAlign: 'center',
-  },
-  buttons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 15,
-  },
-  cancel: {
-    marginTop: 20,
-    padding: 10,
-  },
-  save: {
-    padding: 10,
-    backgroundColor: '#FFA726',
-    borderRadius: 10,
-    marginTop: 20,
-  },
-  delete: {
-    marginTop: 20,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#FFE5E5',
-    alignItems: 'center',
-  },
-  deleteFull: {
-    flex: 1,
-  },
-  deleteText: {
-    color: '#C0392B',
-    fontWeight: 'bold',
+    color: '#22335D',
   },
   pickerLabel: {
     fontSize: 13,
     fontWeight: '600',
     color: '#555',
-    marginTop: 4,
-    marginBottom: 2,
-    marginLeft: 2,
+    marginBottom: 4,
+  },
+  notaComite: {
+    fontSize: 12,
+    color: '#888',
+    marginBottom: 10,
+  },
+  customSelect: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    backgroundColor: '#fff',
+    marginBottom: 12,
+  },
+  customSelectPlaceholder: {
+    borderColor: '#CBD5E1',
+  },
+  customSelectDisabled: {
+    backgroundColor: '#F1F5F9',
+  },
+  buttons: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 15,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelText: {
+    color: '#64748B',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  saveBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#FFA726',
+  },
+  saveText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  deleteBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#FFE5E5',
+  },
+  deleteText: {
+    color: '#C0392B',
+    fontWeight: 'bold',
+    fontSize: 14,
   },
   asesorContainer: {
     backgroundColor: '#F0F9FF',
@@ -339,6 +484,7 @@ const styles = StyleSheet.create({
     borderColor: '#BAE6FD',
     padding: 14,
     marginBottom: 10,
+    flex: 1,
   },
   asesorText: {
     fontSize: 15,
@@ -349,5 +495,59 @@ const styles = StyleSheet.create({
   asesorSubText: {
     fontSize: 13,
     color: '#0C4A6E',
+  },
+  selectOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  selectModalContent: {
+    maxWidth: 500,
+    width: '90%',
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 10,
+    paddingBottom: 14,
+    maxHeight: SCREEN_HEIGHT * 0.6,
+  },
+  selectModalHandle: {
+    width: 36,
+    height: 4,
+    backgroundColor: '#ddd',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  selectModalTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#22335D',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  selectModalScroll: {
+    maxHeight: 320,
+  },
+  selectOption: {
+    paddingVertical: 13,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  selectOptionActive: {
+    backgroundColor: '#FFF3E0',
+  },
+  selectOptionText: {
+    fontSize: 15,
+    color: '#475569',
+    fontWeight: '500',
+  },
+  selectOptionTextActive: {
+    color: '#D97706',
+    fontWeight: '700',
   },
 });

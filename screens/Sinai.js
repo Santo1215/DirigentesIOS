@@ -362,6 +362,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
     paddingTop: 30,
+    zIndex: 1,
   },
   centerContainer: {
     flex: 1,

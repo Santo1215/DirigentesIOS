@@ -26,6 +26,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 150,
-    width: 1000,
+    width: '100%',
+    zIndex: -1,
   },
 });
