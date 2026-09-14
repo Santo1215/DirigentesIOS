@@ -183,8 +183,10 @@ export default function ModalCalificacionAsamblea({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
         style={styles.overlay}
+        enabled={Platform.OS !== 'web'}
       >
         <View style={styles.modal}>
 
@@ -201,7 +203,12 @@ export default function ModalCalificacionAsamblea({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingBottom: 10 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="none"
+            contentContainerStyle={{ paddingBottom: 10 }}
+          >
 
             {/* TÍTULO DE LA ASAMBLEA */}
             <View style={styles.tituloBox}>
@@ -360,6 +367,10 @@ export default function ModalCalificacionAsamblea({
                 onChangeText={setResena}
                 editable={!calificacionPrevia}
                 textAlignVertical="top"
+                autoCorrect={false}
+                autoCapitalize="sentences"
+                blurOnSubmit={false}
+                scrollEnabled={false}
               />
               {!calificacionPrevia && (
                 <Text style={[
@@ -676,7 +687,7 @@ const styles = StyleSheet.create({
     color: '#1E293B',
     backgroundColor: '#FAFAFA',
     minHeight: 90,
-    lineHeight: 18,
+    ...(Platform.OS !== 'web' ? { lineHeight: 18 } : {}),
   },
   textAreaReadOnly: {
     backgroundColor: '#F1F5F9',
