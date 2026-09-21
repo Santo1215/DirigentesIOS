@@ -1,18 +1,22 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useEffect, useState, useContext } from 'react';
 import TribuCard from '../components/TribuCard';
 import BottomNav from '../components/navbar';
 import { API_URL } from '../api';
 import WaveBackground from '../components/WaveBackground';
 import { UserContext } from '../context/UserContext';
-import ModalProximamente from '../components/ModalProximamente';
+import ModalPuntos from '../components/ModalPuntos';
+import ModalGestionSugerencias from '../components/ModalGestionSugerencias';
 import SectionTitle from '../components/TituloSeccion';
 
 export default function Puntos({ navigation }) {
   const { user } = useContext(UserContext);
   const [tribus, setTribus] = useState([]);
   const [cantidad, setCantidad] = useState(5);
-  const [modalProximamenteVisible, setModalProximamenteVisible] = useState(false);
+  const [modalPuntosVisible, setModalPuntosVisible] = useState(false);
+  const [modalGestionVisible, setModalGestionVisible] = useState(false);
+  const [sugerenciaActiva, setSugerenciaActiva] = useState(null);
+  const [sugerenciaUltima, setSugerenciaUltima] = useState(null);
   
   if (!user) return null;
   const { rol, comite, id_dirigente } = user.dirigente;
@@ -47,7 +51,31 @@ export default function Puntos({ navigation }) {
 
   useEffect(() => {
     cargarTribus();
-  }, []);
+    if (!canEdit && id_dirigente) {
+      cargarSugerenciasUsuario();
+    }
+  }, [id_dirigente]);
+
+  const cargarSugerenciasUsuario = async () => {
+    try {
+      const res = await fetch(`${API_URL}/sugerencias-puntos/usuario/${id_dirigente}`);
+      if (res.ok) {
+        const sugerencias = await res.json();
+        const pendiente = sugerencias.find(s => s.estado === 'Pendiente');
+        if (pendiente) {
+          setSugerenciaActiva(pendiente);
+        } else {
+          setSugerenciaActiva(null);
+          const procesada = sugerencias.find(s => s.estado === 'Aprobada' || s.estado === 'Rechazada');
+          if (procesada && !procesada.notificada) {
+            setSugerenciaUltima(procesada);
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error cargando sugerencias de usuario:', e);
+    }
+  };
 
   const cargarTribus = async () => {
     const res = await fetch(`${API_URL}/tribus`);
@@ -115,17 +143,57 @@ export default function Puntos({ navigation }) {
         ))}
       </ScrollView>
       {comite != 'Puntos' && (
-      <View style={styles.contenedorsugerir}>
-                <TouchableOpacity onPress={() => setModalProximamenteVisible(true)}>
-                  <Text style={styles.sugerir}>Sugerir Puntos</Text>
-                </TouchableOpacity>
+        <View style={styles.contenedorsugerir}>
+          {sugerenciaActiva ? (
+            <TouchableOpacity onPress={() => Alert.alert('Sugerencia en Proceso', 'Ya tienes una sugerencia pendiente. Por favor espera a que sea evaluada por el comité.')}>
+              <Text style={[styles.sugerir, { backgroundColor: '#FFA726' }]}>Sugerencia Pendiente</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => {
+              if (sugerenciaUltima) {
+                Alert.alert(
+                  `Sugerencia ${sugerenciaUltima.estado}`,
+                  `Tu última sugerencia fue ${sugerenciaUltima.estado}. ${sugerenciaUltima.justificacion ? '\nComité: ' + sugerenciaUltima.justificacion : ''}`,
+                  [
+                    { text: 'Entendido', onPress: () => {
+                        setSugerenciaUltima(null); 
+                        setModalPuntosVisible(true);
+                      }
+                    }
+                  ]
+                );
+              } else {
+                setModalPuntosVisible(true);
+              }
+            }}>
+              <Text style={styles.sugerir}>Sugerir Puntos</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
-        <ModalProximamente 
-        visible={modalProximamenteVisible} 
-        onClose={() => setModalProximamenteVisible(false)} 
+      {comite === 'Puntos' && (
+        <View style={styles.contenedorsugerir}>
+          <TouchableOpacity onPress={() => setModalGestionVisible(true)}>
+            <Text style={styles.sugerir}>Gestionar Sugerencias</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+        <ModalPuntos 
+        visible={modalPuntosVisible} 
+        onClose={() => setModalPuntosVisible(false)} 
+        tribus={tribus}
+        onSuccess={() => { setModalPuntosVisible(false); cargarSugerenciasUsuario(); }}
       />  
+      
+      {modalGestionVisible && (
+        <ModalGestionSugerencias
+          visible={modalGestionVisible}
+          onClose={() => setModalGestionVisible(false)}
+          onUpdate={cargarTribus}
+        />
+      )}
       <BottomNav navigation={navigation} />
     </View>
   );

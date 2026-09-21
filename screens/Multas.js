@@ -157,7 +157,7 @@ export default function Multas({ navigation }) {
 
         const esIntegracionRol = comite === 'Integración' || rol === 'Integración';
 
-        const conMontos = listadoDirigentes.map(dir => {
+        const conMontos = listadoDirigentes.filter(dir => dir.rol !== 'Asesoría').map(dir => {
           const multasDelDirigente = listadoMultas.filter(m => m.id_dirigente === dir.id_dirigente);
           
           const multasValidas = multasDelDirigente.filter(m => {

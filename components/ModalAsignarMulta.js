@@ -40,7 +40,10 @@ export default function ModalAsignarMulta({
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
-        if (res.ok) setDirigentes(data);
+        if (res.ok) {
+          const filtrados = data.filter(d => d.rol !== 'Asesoría');
+          setDirigentes(filtrados);
+        }
       } catch (err) {
         console.error(err);
       } finally {

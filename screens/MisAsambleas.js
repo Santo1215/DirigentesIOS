@@ -56,7 +56,8 @@ export default function MisAsambleas({ navigation }) {
       const response = await fetch(`${API_URL}/dirigentes`);
       if (response.ok) {
         const data = await response.json();
-        setDirigentes(data);
+        const filtrados = data.filter(d => d.rol !== 'Asesoría');
+        setDirigentes(filtrados);
       }
     } catch (error) { console.error('Error cargando dirigentes:', error); }
   };
