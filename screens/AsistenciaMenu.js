@@ -225,7 +225,7 @@ export default function AsistenciaMenu({ navigation }) {
   const cargarDatosBusqueda = async () => {
     if (!token) return;
     try {
-      const [resExo, resTrib] = await Promise.all([
+      const [resExo, resTrib, resDiris] = await Promise.all([
         fetch(`${API_URL}/exoditos`, {
           headers: { Authorization: `Bearer ${token}` }
         }),
@@ -516,7 +516,7 @@ export default function AsistenciaMenu({ navigation }) {
             <View style={styles.buscarTabs}>
               <TouchableOpacity
                 style={[styles.buscarTab, buscarTab === 'exodito' && styles.buscarTabActive]}
-                onPress={() => { setBuscarTab('exodito'); setResultadoExodito(null); setResultadoGrupo(null); setResultadoTodasTribus(null); setExoditoSeleccionado(null); setTribuSeleccionada(null); setTribuSeleccionadaBusqueda(null); }}
+                onPress={() => { setBuscarTab('exodito'); setResultadoExodito(null); setResultadoGrupo(null); setResultadoTodasTribus(null); setExoditoSeleccionado(null); setTribuSeleccionada(null); setTribuSeleccionadaBusqueda(null); setDirigenteSeleccionado(null); setResultadoDirigente(null); }}
                 activeOpacity={0.85}
               >
                 <Ionicons name="person-outline" size={18} color={buscarTab === 'exodito' ? '#B45309' : '#64748B'} />
@@ -524,7 +524,7 @@ export default function AsistenciaMenu({ navigation }) {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.buscarTab, buscarTab === 'tribu' && styles.buscarTabActive]}
-                onPress={() => { setBuscarTab('tribu'); setResultadoExodito(null); setResultadoGrupo(null); setResultadoTodasTribus(null); setExoditoSeleccionado(null); setTribuSeleccionada(null); setTribuSeleccionadaBusqueda(null); }}
+                onPress={() => { setBuscarTab('tribu'); setResultadoExodito(null); setResultadoGrupo(null); setResultadoTodasTribus(null); setExoditoSeleccionado(null); setTribuSeleccionada(null); setTribuSeleccionadaBusqueda(null); setDirigenteSeleccionado(null); setResultadoDirigente(null); }}
                 activeOpacity={0.85}
               >
                 <Ionicons name="people-outline" size={18} color={buscarTab === 'tribu' ? '#B45309' : '#64748B'} />
@@ -651,7 +651,7 @@ export default function AsistenciaMenu({ navigation }) {
                     </View>
                   )}
                 </View>
-              ) : (
+              ): (
                 <View>
                   <Text style={styles.buscarLabel}>Seleccionar Tribu</Text>
                   <ScrollView style={styles.tribuLista} nestedScrollEnabled>

@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, Image, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, Image, Dimensions, Platform } from 'react-native';
 import BottomNav from '../components/navbar';
 import { useContext, useEffect, useState } from 'react';
 import { UserContext } from '../context/UserContext';
@@ -13,7 +13,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isMobile = SCREEN_WIDTH < 768;
-const isTablet = SCREEN_WIDTH >= 768 && SCREEN_WIDTH < 1024;
 
 export default function Diris({ navigation }) {
   const { user } = useContext(UserContext);
@@ -73,7 +72,7 @@ export default function Diris({ navigation }) {
           {item.comite ? <Text style={styles.rol}>{item.comite}</Text> : null}
           {item.curso ? <Text style={styles.curso}>{item.curso}</Text> : null}
         </View>
-        <Ionicons name="chevron-forward" size={isMobile ? 16 : 18} color="#94A3B8" />
+        <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
       </TouchableOpacity>
     );
   };
@@ -81,15 +80,15 @@ export default function Diris({ navigation }) {
   return (
     <View style={styles.container}>
       <WaveBackground style={{ pointerEvents: 'none' }} />
-      <SectionTitle title='Dirigentes' />
+      <SectionTitle title="Dirigentes" showBackButton={true} onBackPress={() => navigation.goBack()} />
 
       {errorCarga ? (
         <Text style={styles.errorText}>{errorCarga}</Text>
       ) : null}
 
-      <View style={[styles.listContainer, { padding: isMobile ? 12 : 20 }]}>
+      <View style={styles.contentArea}>
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#D97706" />
           </View>
         ) : (
@@ -98,30 +97,29 @@ export default function Diris({ navigation }) {
             keyExtractor={(item) => item.id_dirigente.toString()}
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}
-            style={{ flex: 1, width: '100%' }}
-            contentContainerStyle={{ paddingBottom: isMobile ? 100 : 120 }}
+            style={styles.flatList}
+            contentContainerStyle={styles.flatListContent}
           />
         )}
 
-        <View style={[styles.actionsRow, { flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 8 : 12 }]}>
+        {/* Botones de acción fijos en la parte inferior */}
+        <View style={styles.bottomActions}>
           <TouchableOpacity 
-            style={[styles['btn agregar'], { flex: isMobile ? 0 : 1, maxWidth: isMobile ? '100%' : 380, marginHorizontal: isMobile ? 0 : 4 }]} 
+            style={styles.btnAgregar} 
             onPress={() => navigation.navigate('CrearDiri')}
             activeOpacity={0.85}
           >
-            <Ionicons name="person-add-outline" size={isMobile ? 14 : 16} color="#1E293B" />
-            <Text style={[styles.btnTextDark, { fontSize: isMobile ? 12 : 13 }]}> Agregar Dirigente</Text>
+            <Ionicons name="person-add-outline" size={15} color="#1E293B" />
+            <Text style={styles.btnTextDark}>Agregar Dirigente</Text>
           </TouchableOpacity>
-        </View>
 
-        <View style={[styles.actionsRow, { flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 8 : 12 }]}>
           <TouchableOpacity 
-            style={[styles.btnAbrirModal, { flex: isMobile ? 0 : 1, maxWidth: isMobile ? '100%' : 380, marginHorizontal: isMobile ? 0 : 4 }]} 
+            style={styles.btnGestionar} 
             onPress={() => setAsistenciaModalVisible(true)}
             activeOpacity={0.85}
           >
-            <Ionicons name="calendar-outline" size={isMobile ? 14 : 16} color="#B45309" />
-            <Text style={[styles.btnTextOrange, { fontSize: isMobile ? 12 : 13 }]}>Gestionar Asistencia</Text>
+            <Ionicons name="calendar-outline" size={15} color="#B45309" />
+            <Text style={styles.btnTextOrange}>Gestionar Asistencia</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -152,106 +150,71 @@ export default function Diris({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    height: Platform.OS === 'web' ? '100vh' : '100%',
+    maxHeight: Platform.OS === 'web' ? '100vh' : '100%',
     backgroundColor: '#F8FAFC',
     paddingTop: isMobile ? 20 : 30,
     zIndex: 1,
+    overflow: 'hidden',
+    ...(Platform.OS === 'web' ? {
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      overscrollBehavior: 'none',
+      touchAction: 'none',
+    } : {}),
   },
-  card: {
-    margin: isMobile ? 16 : 20,
-    padding: isMobile ? 16 : 20,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  title: {
-    fontSize: isMobile ? 14 : 16,
-    fontWeight: '700',
-    marginBottom: 16,
-    color: '#1E293B',
-    textAlign: 'center',
-  },
-  btnAbrirModal: {
-    flex: isMobile ? 0 : 1,
-    maxWidth: isMobile ? '100%' : 380,
-    backgroundColor: '#FEF3C7',
-    paddingVertical: isMobile ? 12 : 10,
-    paddingHorizontal: isMobile ? 16 : 12,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-  },
-  actionsRow: {
-    flexDirection: isMobile ? 'column' : 'row',
-    gap: isMobile ? 8 : 1,
-    marginTop: 6,
-    marginBottom: 6,
-  },
-  'btn agregar': {
-    flex: isMobile ? 0 : 1,
-    maxWidth: isMobile ? '100%' : 380,
-    backgroundColor: '#F1F5F9',
-    paddingVertical: isMobile ? 12 : 10,
-    paddingHorizontal: isMobile ? 16 : 12,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  btnTextDark: {
-    textAlign: 'center',
-    color: '#1E293B',
-    fontWeight: '700',
-    fontSize: isMobile ? 12 : 13,
-  },
-  btnTextOrange: {
-    textAlign: 'center',
-    color: '#B45309',
-    fontWeight: '700',
-    fontSize: isMobile ? 12 : 13,
-  },
-  listContainer: {
-    marginHorizontal: isMobile ? 12 : 20,
-    marginTop: 5,
+  contentArea: {
     flex: 1,
     width: '100%',
+    paddingHorizontal: isMobile ? 16 : 24,
+    overflow: 'hidden',
+    alignSelf: 'center',
+    maxWidth: 600,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flatList: {
+    flex: 1,
+    width: '100%',
+    ...(Platform.OS === 'web' ? {
+      touchAction: 'pan-y',
+      overscrollBehavior: 'contain',
+    } : {}),
+  },
+  flatListContent: {
+    paddingBottom: 12,
+    paddingTop: 4,
   },
   itemCard: {
     backgroundColor: '#FFFFFF',
     padding: isMobile ? 12 : 14,
     borderRadius: 16,
-    marginBottom: 12,
+    marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowRadius: 6,
     elevation: 2,
-    maxWidth: isMobile ? '100%' : 395,
+    width: '100%',
   },
   itemIconWrapper: {
-    width: isMobile ? 36 : 40,
-    height: isMobile ? 36 : 40,
+    width: 38,
+    height: 38,
     borderRadius: 10,
     backgroundColor: '#FEF3C7',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: isMobile ? 12 : 14,
+    marginRight: 12,
     overflow: 'hidden',
   },
   avatarImage: {
@@ -279,10 +242,59 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  bottomActions: {
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 8,
+    width: '100%',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    ...(Platform.OS === 'web' ? {
+      touchAction: 'none',
+    } : {}),
+  },
+  btnAgregar: {
+    width: '100%',
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  btnGestionar: {
+    width: '100%',
+    backgroundColor: '#FEF3C7',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  btnTextDark: {
+    textAlign: 'center',
+    color: '#1E293B',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  btnTextOrange: {
+    textAlign: 'center',
+    color: '#B45309',
+    fontWeight: '700',
+    fontSize: 13,
+  },
   errorText: {
     color: '#EF4444',
-    fontSize: isMobile ? 12 : 13,
-    marginHorizontal: isMobile ? 12 : 20,
+    fontSize: 13,
+    marginHorizontal: 20,
     marginBottom: 8,
     textAlign: 'center',
     fontWeight: '500',

@@ -353,25 +353,49 @@ export default function ModalCalificacionAsamblea({
                 <Text style={styles.seccionLabel}>Reseña o justificación</Text>
                 {!calificacionPrevia && <Text style={styles.obligatorio}>* Requerida</Text>}
               </View>
-              <TextInput
-                style={[
-                  styles.textArea,
-                  calificacionPrevia && styles.textAreaReadOnly,
-                  !calificacionPrevia && resena.trim().length > 0 && resena.trim().length < 10 && styles.textAreaError,
-                ]}
-                placeholder="Escribe aquí los motivos de tu calificación (mín. 10 caracteres)..."
-                placeholderTextColor="#94A3B8"
-                multiline
-                numberOfLines={4}
-                value={resena}
-                onChangeText={setResena}
-                editable={!calificacionPrevia}
-                textAlignVertical="top"
-                autoCorrect={false}
-                autoCapitalize="sentences"
-                blurOnSubmit={false}
-                scrollEnabled={false}
-              />
+              {Platform.OS === 'web' ? (
+                <textarea
+                  value={resena}
+                  onChange={(e) => { if (!calificacionPrevia) setResena(e.target.value); }}
+                  placeholder="Escribe aquí los motivos de tu calificación (mín. 10 caracteres)..."
+                  readOnly={!!calificacionPrevia}
+                  rows={4}
+                  style={{
+                    width: '100%',
+                    minHeight: 90,
+                    padding: 12,
+                    fontSize: 14,
+                    color: calificacionPrevia ? '#64748B' : '#1E293B',
+                    backgroundColor: calificacionPrevia ? '#F1F5F9' : (!calificacionPrevia && resena.trim().length > 0 && resena.trim().length < 10 ? '#FEF2F2' : '#FAFAFA'),
+                    border: `1px solid ${!calificacionPrevia && resena.trim().length > 0 && resena.trim().length < 10 ? '#FCA5A5' : '#E2E8F0'}`,
+                    borderRadius: 10,
+                    resize: 'vertical',
+                    fontFamily: 'inherit',
+                    boxSizing: 'border-box',
+                    outline: 'none',
+                  }}
+                />
+              ) : (
+                <TextInput
+                  style={[
+                    styles.textArea,
+                    calificacionPrevia && styles.textAreaReadOnly,
+                    !calificacionPrevia && resena.trim().length > 0 && resena.trim().length < 10 && styles.textAreaError,
+                  ]}
+                  placeholder="Escribe aquí los motivos de tu calificación (mín. 10 caracteres)..."
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                  numberOfLines={4}
+                  value={resena}
+                  onChangeText={setResena}
+                  editable={!calificacionPrevia}
+                  textAlignVertical="top"
+                  autoCorrect={false}
+                  autoCapitalize="sentences"
+                  blurOnSubmit={false}
+                  scrollEnabled={false}
+                />
+              )}
               {!calificacionPrevia && (
                 <Text style={[
                   styles.charCount,

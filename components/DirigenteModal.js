@@ -103,6 +103,14 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
   const [idTribuSecundaria, setIdTribuSecundaria] = useState(0);
   const [curso, setCurso] = useState('');
   const [tribus, setTribus] = useState([]);
+  const [comitesDisponibles, setComitesDisponibles] = useState([
+    'Asistencia', 'Religioso', 'Puntos', 'Integración', 'Redes', 'Económico'
+  ]);
+
+  const comiteOptions = useMemo(() => [
+    { label: 'Seleccionar comité', value: '' },
+    ...comitesDisponibles.map(c => ({ label: c, value: c }))
+  ], [comitesDisponibles]);
 
   const tribusOrdenadas = useMemo(
     () => [...tribus].sort((a, b) => a.id_tribu - b.id_tribu),
@@ -134,7 +142,20 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
     fetch(`${API_URL}/tribus`)
       .then(res => res.json())
       .then(setTribus)
-      .catch(() => alert('Error cargando tribus'));
+      .catch(() => {});
+
+    AsyncStorage.getItem('token').then(token => {
+      if (token) {
+        fetch(`${API_URL}/comites`, { headers: { Authorization: `Bearer ${token}` } })
+          .then(res => res.json())
+          .then(data => {
+            if (Array.isArray(data) && data.length > 0) {
+              setComitesDisponibles(data);
+            }
+          })
+          .catch(() => {});
+      }
+    });
   }, []);
 
   useEffect(() => {

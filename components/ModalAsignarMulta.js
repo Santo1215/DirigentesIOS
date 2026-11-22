@@ -136,21 +136,19 @@ export default function ModalAsignarMulta({
                   style={styles.picker}
                 >
                   <Picker.Item label="Seleccionar motivo..." value="" color="#94A3B8" />
-                  {(rol === 'Coordinación') && (
-                  <Picker.Item label="Retraso" value="Retraso" color="#1E293B" />
+                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                    <Picker.Item label="Retraso" value="Retraso" color="#1E293B" />
                   )}
-                  {(rol === 'Coordinación') && (
-                  <Picker.Item label="Inasistencia injustificada" value="Inasistencia injustificada" color="#1E293B" />
+                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                    <Picker.Item label="Inasistencia injustificada" value="Inasistencia injustificada" color="#1E293B" />
                   )}
-                  {(rol === 'Coordinación') && (
+                  {(rol === 'Coordinación' || comite === 'Económico') && (
                     <Picker.Item label="Símbolos" value="Símbolos" color="#1E293B" />
                   )}
-
-                  {(rol === 'Coordinación') && (
+                  {(rol === 'Coordinación' || comite === 'Económico') && (
                     <Picker.Item label="Incumplimiento de tareas" value="Incumplimiento de tareas" color="#1E293B" />
                   )}
-
-                  {comite === 'Integración' && (
+                  {(comite === 'Integración' || rol === 'Coordinación' || comite === 'Económico') && (
                     <Picker.Item label="Incumplimiento de Integración" value="Incumplimiento de Integración" color="#1E293B" />
                   )}
                 </Picker>

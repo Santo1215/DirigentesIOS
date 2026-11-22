@@ -34,7 +34,7 @@ export default function BottomNav({ navigation }) {
       )}
       {/* SOLO COORDINACIÓN*/}
       {rol === 'Coordinación' && (
-        <NavItem icon="man" label="Diris" onPress={() => navigation.navigate('Diris')} />
+        <NavItem icon="key" label="Coordinación" onPress={() => navigation.navigate('Coordinacion')} />
       )}
 
       <NavItem icon="menu" label="Menú" onPress={() => navigation.navigate('Menu')} />

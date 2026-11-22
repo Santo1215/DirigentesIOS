@@ -107,12 +107,10 @@ export default function Multas({ navigation }) {
   let dirigentesAgrupados = dirigentes.filter(d => Number(d.total) > 0);
 
   if (comite === 'Integración' || rol === 'Integración') {
-    dirigentesAgrupados = dirigentesAgrupados.filter(d => 
-      d.tieneMultaIntegracion || 
-      (d.comite && d.comite.toLowerCase().includes('integraci')) ||
-      d.id_dirigente === idDirigenteActual
-    );
+    // Si es del comité de integración, mostrar dirigentes que tienen multas de integración
+    dirigentesAgrupados = dirigentesAgrupados.filter(d => d.tieneMultaIntegracion);
   }
+  // Coordinación, ADMIN y Económico ven todos los dirigentes con multas
 
   const cargarMultasDirigente = async (dirigente) => {
     if (!dirigente?.id_dirigente) return;
@@ -160,22 +158,18 @@ export default function Multas({ navigation }) {
         const conMontos = listadoDirigentes.filter(dir => dir.rol !== 'Asesoría').map(dir => {
           const multasDelDirigente = listadoMultas.filter(m => m.id_dirigente === dir.id_dirigente);
           
-          const multasValidas = multasDelDirigente.filter(m => {
-            const motivo = m.motivo ? m.motivo.toLowerCase() : '';
-            const esIntegracionMotivo = motivo.includes('integración') || motivo.includes('integracion');
-
-            if (esIntegracionRol) {
-              return esIntegracionMotivo;
-            } else {
-              return !esIntegracionMotivo;
-            }
-          });
-
-          const totalMonto = multasValidas.reduce((sum, m) => sum + Number(m.monto), 0);
+          // Para la lista de gestión mostramos el total de TODAS sus multas (sin filtrar por tipo)
+          // La vista de cada dirigente ya se filtrará al abrir el detalle
+          const totalMonto = multasDelDirigente.reduce((sum, m) => sum + Number(m.monto), 0);
           
           const tieneIntegracion = multasDelDirigente.some(m => {
             const motivo = m.motivo ? m.motivo.toLowerCase() : '';
             return motivo.includes('integración') || motivo.includes('integracion');
+          });
+
+          const tieneNoIntegracion = multasDelDirigente.some(m => {
+            const motivo = m.motivo ? m.motivo.toLowerCase() : '';
+            return !motivo.includes('integración') && !motivo.includes('integracion');
           });
 
           return { 
@@ -183,7 +177,8 @@ export default function Multas({ navigation }) {
             multas: multasDelDirigente, 
             monto: totalMonto,
             total: totalMonto,
-            tieneMultaIntegracion: tieneIntegracion 
+            tieneMultaIntegracion: tieneIntegracion,
+            tieneMultaNoIntegracion: tieneNoIntegracion,
           };
         });
 
@@ -241,9 +236,9 @@ export default function Multas({ navigation }) {
           ))
         )}
 
-        {(rol === 'Coordinación' || rol === 'ADMIN' || comite === 'Integración' || rol === 'Integración') && (
+        {(rol === 'Coordinación' || rol === 'ADMIN' || comite === 'Integración' || rol === 'Integración' || comite === 'Económico') && (
           <View style={styles.sectionContainer}>
-            <SectionTitle title={(comite === 'Integración') ? "Multas de Integración" : "Gestión de Dirigentes"} />
+            <SectionTitle title={(comite === 'Integración' && rol !== 'Coordinación') ? "Multas de Integración" : "Gestión de Dirigentes"} />
 
             {dirigentesAgrupados.map((d) => (
               <TouchableOpacity

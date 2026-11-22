@@ -79,33 +79,22 @@ export default function ModalDetalleMultas({ visible, dirigente, token, onClose,
     return `${dia} de ${mes} de ${año}`;
   };
 
-  // Filtrado correcto según el rol o comité
-  const multasFiltradas = multas.filter(m => {
-    const motivoLower = m.motivo ? m.motivo.toLowerCase() : '';
-    const esIntegracionMotivo = motivoLower.includes('integración') || motivoLower.includes('integracion');
-
-    if (comite === 'Integración' || rol === 'Integración') {
-      // El comité de integración solo debe ver multas de integración
-      return esIntegracionMotivo;
-    }
-    
-    if (rol === 'Coordinación' || rol === 'ADMIN') {
-      // Coordinación ve las multas generales (excluyendo las de integración si corresponden a otro comité)
-      return !esIntegracionMotivo;
-    }
-
-    return true;
-  });
+  // Mostrar todas las multas del dirigente (tanto de Integración como de Económico/Generales)
+  const multasFiltradas = multas;
 
   const puedeEliminar = (item) => {
     const motivoLower = item.motivo ? item.motivo.toLowerCase() : '';
     const esIntegracionMotivo = motivoLower.includes('integración') || motivoLower.includes('integracion');
     
+    if (rol === 'Coordinación' || rol === 'ADMIN') {
+      return true;
+    }
+
     if (comite === 'Integración' || rol === 'Integración') {
       return esIntegracionMotivo;
     }
     
-    if (rol === 'Coordinación' || rol === 'ADMIN') {
+    if (comite === 'Económico') {
       return !esIntegracionMotivo;
     }
 

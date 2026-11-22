@@ -1,5 +1,5 @@
 import { useContext, useState , useEffect} from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, Alert, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, Alert, TouchableWithoutFeedback, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from '../components/navbar';
 import { UserContext } from '../context/UserContext';
@@ -7,7 +7,7 @@ import SectionTitle from '../components/TituloSeccion';
 import WaveBackground from '../components/WaveBackground';
 import { API_URL } from '../api';
 import { CommonActions } from '@react-navigation/native';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 
@@ -285,6 +285,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#000',
   },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

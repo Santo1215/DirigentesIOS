@@ -20,6 +20,7 @@ import Calendario from './screens/Calendario';
 import Material from './screens/Material';
 import MisAsambleas from './screens/MisAsambleas';
 import CalificacionesAsambleas from './screens/CalificacionesAsambleas';
+import Coordinacion from './screens/Coordinacion';
 
 const Stack = createNativeStackNavigator();
 
@@ -45,6 +46,7 @@ export default function App() {
           <Stack.Screen name="Material" component={Material} />
           <Stack.Screen name="MisAsambleas" component={MisAsambleas} />
           <Stack.Screen name="CalificacionesAsambleas" component={CalificacionesAsambleas} />
+          <Stack.Screen name="Coordinacion" component={Coordinacion} />
         </Stack.Navigator>
       </NavigationContainer>
     </UserContext.Provider>
