@@ -63,6 +63,15 @@ export default function Multas({ navigation }) {
   const [multasDirigente, setMultasDirigente] = useState([]);
   const [loadingDetalle, setLoadingDetalle] = useState(false);
   const [token, setToken] = useState(null);
+  const [permisosComite, setPermisosComite] = useState(null);
+
+  const esCoordinacion = rol === 'Coordinación' || rol === 'ADMIN';
+  const esEconomico = comite === 'Económico';
+  const tienePermisoMultas = Boolean(permisosComite?.puede_poner_multas);
+
+  const puedeGestionarMultas = Boolean(
+    esCoordinacion || esEconomico || tienePermisoMultas
+  );
 
   const totalConFormato = `${Number(resumen.reduce((acc, r) => acc + Number(r.monto), 0)).toLocaleString()}`;
 
@@ -143,9 +152,16 @@ export default function Multas({ navigation }) {
     try {
       const headers = { Authorization: `Bearer ${token}` };
       
-      const resMultas = await fetch(`${API_URL}/multas/dirigente/${idDirigenteActual}`, { headers });
-      const resMultasGlobal = await fetch(`${API_URL}/multas`, { headers });
-      const resDirigentes = await fetch(`${API_URL}/dirigentes`, { headers });
+      const [resMultas, resMultasGlobal, resDirigentes, resPermisos] = await Promise.all([
+        fetch(`${API_URL}/multas/dirigente/${idDirigenteActual}`, { headers }),
+        fetch(`${API_URL}/multas`, { headers }),
+        fetch(`${API_URL}/dirigentes`, { headers }),
+        fetch(`${API_URL}/comites/mis-permisos`, { headers }),
+      ]);
+
+      if (resPermisos.ok) {
+        setPermisosComite(await resPermisos.json());
+      }
 
       if (resMultas.ok) setResumen(await resMultas.json());
       
@@ -236,9 +252,9 @@ export default function Multas({ navigation }) {
           ))
         )}
 
-        {(rol === 'Coordinación' || rol === 'ADMIN' || comite === 'Integración' || rol === 'Integración' || comite === 'Económico') && (
+        {puedeGestionarMultas && (
           <View style={styles.sectionContainer}>
-            <SectionTitle title={(comite === 'Integración' && rol !== 'Coordinación') ? "Multas de Integración" : "Gestión de Dirigentes"} />
+            <SectionTitle title="Gestión de Dirigentes" />
 
             {dirigentesAgrupados.map((d) => (
               <TouchableOpacity
@@ -279,6 +295,7 @@ export default function Multas({ navigation }) {
           visible={modalDetalleVisible}
           dirigente={dirigenteSeleccionado}
           token={token}
+          permisosComite={permisosComite}
           onClose={cerrarModalDetalle}
           onRefresh={cargarDatos}
         />
@@ -290,6 +307,7 @@ export default function Multas({ navigation }) {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         token={token}
+        permisosComite={permisosComite}
         onSuccess={cargarDatos}
       />
     </View>

@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../api';
 import { UserContext } from '../context/UserContext';
 
-export default function ModalDetalleMultas({ visible, dirigente, token, onClose, onRefresh }) {
+export default function ModalDetalleMultas({ visible, dirigente, token, onClose, onRefresh, permisosComite }) {
   const [multas, setMultas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [confirmId, setConfirmId] = useState(null);
@@ -96,6 +96,10 @@ export default function ModalDetalleMultas({ visible, dirigente, token, onClose,
     
     if (comite === 'Económico') {
       return !esIntegracionMotivo;
+    }
+
+    if (permisosComite?.puede_poner_multas) {
+      return true;
     }
 
     return false;

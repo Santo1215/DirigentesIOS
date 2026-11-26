@@ -109,7 +109,10 @@ export default function DirigenteModal({ visible, dirigente, onClose, onSaved })
 
   const comiteOptions = useMemo(() => [
     { label: 'Seleccionar comité', value: '' },
-    ...comitesDisponibles.map(c => ({ label: c, value: c }))
+    ...comitesDisponibles.map(c => {
+      const val = typeof c === 'string' ? c : (c?.nombre || '');
+      return { label: val, value: val };
+    })
   ], [comitesDisponibles]);
 
   const tribusOrdenadas = useMemo(

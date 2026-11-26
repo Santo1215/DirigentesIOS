@@ -18,6 +18,7 @@ export default function ModalAsignarMulta({
   onClose,
   token,
   onSuccess,
+  permisosComite,
 }) {
   const [dirigentes, setDirigentes] = useState([]);
   const [dirigenteId, setDirigenteId] = useState(null);
@@ -29,8 +30,15 @@ export default function ModalAsignarMulta({
   const [successMsg, setSuccessMsg] = useState('');
   
   const { user } = useContext(UserContext);
-  const {rol,comite} = user.dirigente;
+  const { rol, comite } = user.dirigente;
 
+  const esCoordinacion = rol === 'Coordinación' || rol === 'ADMIN';
+  const esEconomico = comite === 'Económico';
+  const tienePermisoMultas = Boolean(permisosComite?.puede_poner_multas);
+
+  const puedePonerMultasGenerales = Boolean(
+    esCoordinacion || esEconomico
+  );
   useEffect(() => {
     if (!visible) return;
     const cargarDirigentes = async () => {
@@ -136,20 +144,20 @@ export default function ModalAsignarMulta({
                   style={styles.picker}
                 >
                   <Picker.Item label="Seleccionar motivo..." value="" color="#94A3B8" />
-                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                  {puedePonerMultasGenerales && (
                     <Picker.Item label="Retraso" value="Retraso" color="#1E293B" />
                   )}
-                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                  {puedePonerMultasGenerales && (
                     <Picker.Item label="Inasistencia injustificada" value="Inasistencia injustificada" color="#1E293B" />
                   )}
-                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                  {puedePonerMultasGenerales && (
                     <Picker.Item label="Símbolos" value="Símbolos" color="#1E293B" />
                   )}
-                  {(rol === 'Coordinación' || comite === 'Económico') && (
+                  {puedePonerMultasGenerales && (
                     <Picker.Item label="Incumplimiento de tareas" value="Incumplimiento de tareas" color="#1E293B" />
                   )}
-                  {(comite === 'Integración' || rol === 'Coordinación' || comite === 'Económico') && (
-                    <Picker.Item label="Incumplimiento de Integración" value="Incumplimiento de Integración" color="#1E293B" />
+                  {tienePermisoMultas && comite && (
+                    <Picker.Item label={`Incumplimiento de ${comite}`} value={`Incumplimiento ${comite}`} color="#1E293B" />
                   )}
                 </Picker>
               </View>

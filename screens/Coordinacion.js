@@ -11,6 +11,8 @@ import {
   Platform,
   ActivityIndicator,
   TouchableWithoutFeedback,
+  Switch,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from '../components/navbar';
@@ -43,7 +45,10 @@ export default function Coordinacion({ navigation }) {
   // Formulario nuevo comité
   const [mostrarFormComite, setMostrarFormComite] = useState(false);
   const [nombreComite, setNombreComite] = useState('');
+  const [puedeCrearActividadesComite, setPuedeCrearActividadesComite] = useState(false);
+  const [puedePonerMultasComite, setPuedePonerMultasComite] = useState(false);
   const [guardandoComite, setGuardandoComite] = useState(false);
+  const [comitesExpandidos, setComitesExpandidos] = useState({});
 
   // Confirmación eliminar
   const [deleteConfirm, setDeleteConfirm] = useState({ visible: false, tipo: null, item: null });
@@ -73,7 +78,7 @@ export default function Coordinacion({ navigation }) {
       const headers = { Authorization: `Bearer ${token}` };
       const [resTribus, resComites] = await Promise.all([
         fetch(`${API_URL}/tribus`, { headers }),
-        fetch(`${API_URL}/comites`, { headers }),
+        fetch(`${API_URL}/comites/gestion`, { headers }),
       ]);
 
       if (resTribus.ok) {
@@ -88,6 +93,66 @@ export default function Coordinacion({ navigation }) {
       console.error('Error cargando datos de coordinación:', err);
     } finally {
       setCargandoDatos(false);
+    }
+  };
+
+  const toggleExpandComite = (nombre) => {
+    setComitesExpandidos((prev) => ({
+      ...prev,
+      [nombre]: !prev[nombre],
+    }));
+  };
+
+  const togglePermiso = async (comiteItem, permiso, valor) => {
+    const nombre = typeof comiteItem === 'string' ? comiteItem : comiteItem.nombre;
+    // Actualización optimista
+    setComites((prev) =>
+      prev.map((c) => {
+        const cNombre = typeof c === 'string' ? c : c.nombre;
+        if (cNombre === nombre) {
+          return { ...c, [permiso]: valor };
+        }
+        return c;
+      })
+    );
+
+    try {
+      const res = await fetch(`${API_URL}/comite/permisos`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          nombre,
+          [permiso]: valor,
+        }),
+      });
+
+      if (!res.ok) {
+        // Revertir en caso de error
+        setComites((prev) =>
+          prev.map((c) => {
+            const cNombre = typeof c === 'string' ? c : c.nombre;
+            if (cNombre === nombre) {
+              return { ...c, [permiso]: !valor };
+            }
+            return c;
+          })
+        );
+        mostrarAlerta('Error', 'No se pudieron actualizar los permisos del comité');
+      }
+    } catch {
+      setComites((prev) =>
+        prev.map((c) => {
+          const cNombre = typeof c === 'string' ? c : c.nombre;
+          if (cNombre === nombre) {
+            return { ...c, [permiso]: !valor };
+          }
+          return c;
+        })
+      );
+      mostrarAlerta('Error', 'Error de conexión al actualizar permisos');
     }
   };
 
@@ -164,7 +229,11 @@ export default function Coordinacion({ navigation }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ nombre: nombreComite.trim() }),
+        body: JSON.stringify({
+          nombre: nombreComite.trim(),
+          puede_crear_actividades: puedeCrearActividadesComite,
+          puede_poner_multas: puedePonerMultasComite,
+        }),
       });
 
       const data = await res.json();
@@ -174,6 +243,8 @@ export default function Coordinacion({ navigation }) {
       }
 
       setNombreComite('');
+      setPuedeCrearActividadesComite(false);
+      setPuedePonerMultasComite(false);
       setMostrarFormComite(false);
       mostrarAlerta('Éxito', 'Comité creado correctamente');
       cargarTribusYComites();
@@ -184,7 +255,9 @@ export default function Coordinacion({ navigation }) {
     }
   };
 
-  const eliminarComite = async (nombre) => {
+  const eliminarComite = async (item) => {
+    const nombre = typeof item === 'string' ? item : item?.nombre;
+    if (!nombre) return;
     try {
       const res = await fetch(`${API_URL}/comite`, {
         method: 'DELETE',
@@ -443,7 +516,7 @@ export default function Coordinacion({ navigation }) {
             <View style={styles.modalSheetHeader}>
               <View>
                 <Text style={styles.modalSheetTitle}>Gestión de Comités</Text>
-                <Text style={styles.modalSheetSubtitle}>Crear y eliminar comités del sistema</Text>
+                <Text style={styles.modalSheetSubtitle}>Administra integrantes, permisos y comités</Text>
               </View>
               <TouchableOpacity
                 style={styles.closeIconBtn}
@@ -485,6 +558,44 @@ export default function Coordinacion({ navigation }) {
                     onChangeText={setNombreComite}
                   />
 
+                  {/* Permisos iniciales */}
+                  <Text style={[styles.inputLabel, { marginTop: 10 }]}>Permisos Iniciales</Text>
+                  <View style={[styles.switchRow, { marginBottom: 8 }]}>
+                    <View style={styles.switchInfo}>
+                      <View style={[styles.permisoIconWrapper, { backgroundColor: '#CCFBF1' }]}>
+                        <Ionicons name="calendar-outline" size={16} color="#0D9488" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.switchLabel}>Crear actividades</Text>
+                        <Text style={styles.switchSublabel}>Programar en calendario</Text>
+                      </View>
+                    </View>
+                    <Switch
+                      value={puedeCrearActividadesComite}
+                      onValueChange={setPuedeCrearActividadesComite}
+                      trackColor={{ false: '#E2E8F0', true: '#99F6E4' }}
+                      thumbColor={puedeCrearActividadesComite ? '#0D9488' : '#94A3B8'}
+                    />
+                  </View>
+
+                  <View style={[styles.switchRow, { marginBottom: 10 }]}>
+                    <View style={styles.switchInfo}>
+                      <View style={[styles.permisoIconWrapper, { backgroundColor: '#FEF3C7' }]}>
+                        <Ionicons name="cash-outline" size={16} color="#D97706" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.switchLabel}>Asignar multas</Text>
+                        <Text style={styles.switchSublabel}>Aplicar multas a dirigentes</Text>
+                      </View>
+                    </View>
+                    <Switch
+                      value={puedePonerMultasComite}
+                      onValueChange={setPuedePonerMultasComite}
+                      trackColor={{ false: '#E2E8F0', true: '#FDE68A' }}
+                      thumbColor={puedePonerMultasComite ? '#D97706' : '#94A3B8'}
+                    />
+                  </View>
+
                   <TouchableOpacity
                     style={[styles.crearBtn, guardandoComite && { opacity: 0.6 }]}
                     onPress={crearComite}
@@ -510,21 +621,169 @@ export default function Coordinacion({ navigation }) {
                   <Text style={styles.emptyText}>No hay comités registrados.</Text>
                 </View>
               ) : (
-                comites.map((c, i) => (
-                  <View key={i} style={styles.listItemCard}>
-                    <View style={styles.listItemLeft}>
-                      <View style={[styles.colorDot, { backgroundColor: '#D97706' }]} />
-                      <Text style={styles.listItemTitle}>{c}</Text>
+                comites.map((c, i) => {
+                  const nombre = typeof c === 'string' ? c : c.nombre;
+                  const puedeCrear = Boolean(typeof c === 'object' && c.puede_crear_actividades);
+                  const puedeMultar = Boolean(typeof c === 'object' && c.puede_poner_multas);
+                  const integrantes = Array.isArray(c.integrantes) ? c.integrantes : [];
+                  const expandido = Boolean(comitesExpandidos[nombre]);
+
+                  return (
+                    <View key={c.id_comite || i} style={styles.comiteCardWrapper}>
+                      {/* Cabecera del comité */}
+                      <TouchableOpacity
+                        style={styles.comiteHeader}
+                        onPress={() => toggleExpandComite(nombre)}
+                        activeOpacity={0.85}
+                      >
+                        <View style={styles.comiteHeaderLeft}>
+                          <View style={styles.comiteIconCircle}>
+                            <Ionicons name="briefcase-outline" size={18} color="#D97706" />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                              <Text style={styles.comiteTitle}>{nombre}</Text>
+                              <View style={styles.integrantesCountBadge}>
+                                <Ionicons name="people-outline" size={11} color="#64748B" />
+                                <Text style={styles.integrantesCountText}>{integrantes.length}</Text>
+                              </View>
+                            </View>
+
+                            {/* Badges de permisos actuales */}
+                            <View style={styles.permissionBadgesRow}>
+                              {puedeCrear ? (
+                                <View style={[styles.badgePill, styles.badgeActividades]}>
+                                  <Ionicons name="calendar" size={10} color="#0D9488" />
+                                  <Text style={[styles.badgeText, { color: '#0F766E' }]}>Actividades</Text>
+                                </View>
+                              ) : null}
+
+                              {puedeMultar ? (
+                                <View style={[styles.badgePill, styles.badgeMultas]}>
+                                  <Ionicons name="cash" size={10} color="#D97706" />
+                                  <Text style={[styles.badgeText, { color: '#B45309' }]}>Multas</Text>
+                                </View>
+                              ) : null}
+
+                              {!puedeCrear && !puedeMultar ? (
+                                <Text style={styles.sinPermisosText}>Sin permisos delegados</Text>
+                              ) : null}
+                            </View>
+                          </View>
+                        </View>
+
+                        <View style={styles.comiteHeaderRight}>
+                          <TouchableOpacity
+                            style={styles.deleteIconBtn}
+                            onPress={() => setDeleteConfirm({ visible: true, tipo: 'comite', item: c })}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="trash-outline" size={17} color="#EF4444" />
+                          </TouchableOpacity>
+                          <Ionicons
+                            name={expandido ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color="#94A3B8"
+                            style={{ marginLeft: 6 }}
+                          />
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* Contenido expandible: Permisos e Integrantes */}
+                      {expandido && (
+                        <View style={styles.comiteExpandedContent}>
+                          {/* SECCIÓN PERMISOS */}
+                          <View style={styles.sectionDivider} />
+                          <Text style={styles.subSectionTitle}>Delegar Permisos</Text>
+
+                          {/* Switch Crear Actividades */}
+                          <View style={styles.switchRow}>
+                            <View style={styles.switchInfo}>
+                              <View style={[styles.permisoIconWrapper, { backgroundColor: '#CCFBF1' }]}>
+                                <Ionicons name="calendar-outline" size={16} color="#0D9488" />
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.switchLabel}>Crear actividades</Text>
+                                <Text style={styles.switchSublabel}>
+                                  Permite programar actividades en el calendario.
+                                </Text>
+                              </View>
+                            </View>
+                            <Switch
+                              value={puedeCrear}
+                              onValueChange={(val) => togglePermiso(c, 'puede_crear_actividades', val)}
+                              trackColor={{ false: '#E2E8F0', true: '#99F6E4' }}
+                              thumbColor={puedeCrear ? '#0D9488' : '#94A3B8'}
+                            />
+                          </View>
+
+                          {/* Switch Poner Multas */}
+                          <View style={[styles.switchRow, { marginTop: 8 }]}>
+                            <View style={styles.switchInfo}>
+                              <View style={[styles.permisoIconWrapper, { backgroundColor: '#FEF3C7' }]}>
+                                <Ionicons name="cash-outline" size={16} color="#D97706" />
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.switchLabel}>Asignar multas</Text>
+                                <Text style={styles.switchSublabel}>
+                                  Permite aplicar multas a otros dirigentes.
+                                </Text>
+                              </View>
+                            </View>
+                            <Switch
+                              value={puedeMultar}
+                              onValueChange={(val) => togglePermiso(c, 'puede_poner_multas', val)}
+                              trackColor={{ false: '#E2E8F0', true: '#FDE68A' }}
+                              thumbColor={puedeMultar ? '#D97706' : '#94A3B8'}
+                            />
+                          </View>
+
+                          {/* SECCIÓN INTEGRANTES */}
+                          <View style={styles.sectionDivider} />
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <Text style={styles.subSectionTitle}>
+                              Integrantes ({integrantes.length})
+                            </Text>
+                          </View>
+
+                          {integrantes.length === 0 ? (
+                            <View style={styles.noIntegrantesCard}>
+                              <Ionicons name="person-outline" size={20} color="#94A3B8" />
+                              <Text style={styles.noIntegrantesText}>
+                                No hay dirigentes asignados a este comité.
+                              </Text>
+                              <Text style={styles.noIntegrantesHint}>
+                                Puedes asignarlos desde la sección de Dirigentes.
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={styles.integrantesList}>
+                              {integrantes.map((m) => (
+                                <View key={m.id_dirigente} style={styles.integranteRow}>
+                                  <View style={styles.integranteAvatar}>
+                                    {m.foto ? (
+                                      <Image source={{ uri: m.foto }} style={styles.integranteImage} />
+                                    ) : (
+                                      <Ionicons name="person" size={14} color="#64748B" />
+                                    )}
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={styles.integranteNombre}>
+                                      {m.nombre} {m.apellido}
+                                    </Text>
+                                  </View>
+                                  <View style={styles.integranteRolBadge}>
+                                    <Text style={styles.integranteRolText}>{m.rol || 'Dirigente'}</Text>
+                                  </View>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      )}
                     </View>
-                    <TouchableOpacity
-                      style={styles.deleteIconBtn}
-                      onPress={() => setDeleteConfirm({ visible: true, tipo: 'comite', item: c })}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="trash-outline" size={18} color="#EF4444" />
-                    </TouchableOpacity>
-                  </View>
-                ))
+                  );
+                })
               )}
             </ScrollView>
           </View>
@@ -551,7 +810,7 @@ export default function Coordinacion({ navigation }) {
                 <Text style={styles.confirmText}>
                   {deleteConfirm.tipo === 'tribu'
                     ? `¿Estás seguro de eliminar "${deleteConfirm.item?.nombre}"? Se desvincularán los dirigentes asociados y se limpiarán sus registros.`
-                    : `¿Estás seguro de eliminar el comité "${deleteConfirm.item}"? Los dirigentes quedarán sin comité asignado.`}
+                    : `¿Estás seguro de eliminar el comité "${typeof deleteConfirm.item === 'string' ? deleteConfirm.item : deleteConfirm.item?.nombre}"? Los dirigentes quedarán sin comité asignado.`}
                   {'\n\n'}
                   <Text style={{ fontWeight: '600', color: '#EF4444' }}>Esta acción no se puede deshacer.</Text>
                 </Text>
@@ -1025,5 +1284,208 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
+  },
+
+  /* Gestión de Comités y Permisos */
+  comiteCardWrapper: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    overflow: 'hidden',
+  },
+  comiteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+  },
+  comiteHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  comiteIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  comiteTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  integrantesCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    gap: 3,
+  },
+  integrantesCountText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  permissionBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    flexWrap: 'wrap',
+  },
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    gap: 4,
+  },
+  badgeActividades: {
+    backgroundColor: '#CCFBF1',
+  },
+  badgeMultas: {
+    backgroundColor: '#FEF3C7',
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  sinPermisosText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontStyle: 'italic',
+  },
+  comiteHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  comiteExpandedContent: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    backgroundColor: '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 10,
+  },
+  subSectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  switchInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    marginRight: 10,
+  },
+  permisoIconWrapper: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  switchSublabel: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  noIntegrantesCard: {
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 4,
+  },
+  noIntegrantesText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  noIntegrantesHint: {
+    fontSize: 11,
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  integrantesList: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    overflow: 'hidden',
+  },
+  integranteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    gap: 10,
+  },
+  integranteAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  integranteImage: {
+    width: '100%',
+    height: '100%',
+  },
+  integranteNombre: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  integranteRolBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  integranteRolText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#B45309',
   },
 });

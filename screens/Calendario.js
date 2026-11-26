@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
   TextInput, Alert, ScrollView, Image, Switch, Dimensions
@@ -25,14 +25,59 @@ LocaleConfig.locales['es'] = {
 };
 LocaleConfig.defaultLocale = 'es';
 
+/* Colores base y paleta aleatoria determinista para comités dinámicos */
+const COLORES_BASE = {
+  'asamblea': '#FF9800',
+  'reunión': '#4CAF50',
+  'reunion': '#4CAF50',
+  'otro': '#9C27B0',
+  'integración': '#2563EB',
+  'integracion': '#2563EB',
+  'religioso': '#DC2626',
+  'redes': '#EAB308',
+  'económico': '#059669',
+  'economico': '#059669',
+  'asistencia': '#0891B2',
+  'puntos': '#7C3AED',
+};
+
+const PALETA_ALEATORIA = [
+  '#DB2777', '#4F46E5', '#EA580C', '#0D9488',
+  '#BE185D', '#0284C7', '#16A34A', '#9333EA',
+  '#F97316', '#06B6D4', '#84CC16', '#6366F1',
+  '#EC4899', '#14B8A6', '#F59E0B', '#3B82F6'
+];
+
+export const obtenerColorTipo = (tipo) => {
+  if (!tipo) return '#9C27B0';
+  const norm = tipo.trim().toLowerCase();
+  if (COLORES_BASE[norm]) return COLORES_BASE[norm];
+
+  // Hash determinista del nombre para asignar un color aleatorio estable
+  let hash = 0;
+  for (let i = 0; i < norm.length; i++) {
+    hash = norm.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const idx = Math.abs(hash) % PALETA_ALEATORIA.length;
+  return PALETA_ALEATORIA[idx];
+};
+
 export default function Calendario({ navigation }) {
   const { user } = useContext(UserContext);
   const { rol, comite } = user.dirigente;
+  const esCoordinacion = rol === 'Coordinación' || rol === 'ADMIN' || comite === 'Coordinación';
 
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
   const [actividadesFormateadas, setActividadesFormateadas] = useState({});
   const [todosLosDirigentes, setTodosLosDirigentes] = useState([]);
   const [token, setToken] = useState(null);
+  const [permisosComite, setPermisosComite] = useState(null);
+  const [comitesConPermiso, setComitesConPermiso] = useState([]);
+
+  // Los usuarios que pertenecen al comité solo pueden crear actividades si el comité tiene permisos
+  const puedeCrearActividades = Boolean(
+    esCoordinacion || (permisosComite?.puede_crear_actividades && comite)
+  );
 
   const [modalDetalleVisible, setModalDetalleVisible] = useState(false);
   const [actividadSeleccionada, setActividadSeleccionada] = useState(null);
@@ -53,13 +98,25 @@ export default function Calendario({ navigation }) {
   const [asambleaACalificar, setAsambleaACalificar] = useState(null);
   const [actualizandoVerificacion, setActualizandoVerificacion] = useState(false);
 
+  // Coordinación tiene habilitados todos los comités con permisos de crear actividades (+ Reunión y Otro).
+  // Miembros de un comité con permisos solo pueden crear de su propio comité y siempre tipo "Otro".
   const obtenerTiposPermitidos = () => {
-    const todos = ['Integración', 'Redes', 'Religioso', 'Reunión', 'Otro'];
-    if (rol === 'Coordinación' || comite === 'Coordinación') return todos;
-    if (comite === 'Integración') return ['Integración', 'Otro'];
-    if (comite === 'Redes') return ['Redes', 'Otro'];
-    if (comite === 'Religioso') return ['Religioso', 'Otro'];
-    return ['Otro'];
+    if (esCoordinacion) {
+      const tipos = [...comitesConPermiso];
+      if (!tipos.some(c => c.toLowerCase() === 'reunión' || c.toLowerCase() === 'reunion')) {
+        tipos.push('Reunión');
+      }
+      if (!tipos.some(c => c.toLowerCase() === 'otro')) {
+        tipos.push('Otro');
+      }
+      return tipos;
+    }
+
+    if (permisosComite?.puede_crear_actividades && comite) {
+      return [comite, 'Otro'];
+    }
+
+    return [];
   };
 
   const cargarTodosLosDirigentes = async () => {
@@ -80,20 +137,12 @@ export default function Calendario({ navigation }) {
       const dataAsam = await resAsam.json();
 
       const formatted = {};
-      const coloresTipos = {
-        'redes': '#FFFF00',
-        'reunión': '#4CAF50',
-        'religioso': '#E50F0F',
-        'integración': '#2196F3',
-        'asamblea': '#FF9800',
-        'otro': '#9C27B0'
-      };
 
       const arrAct = Array.isArray(dataAct) ? dataAct : (dataAct.actividades || []);
       arrAct.forEach((act) => {
         const dateStr = String(act.fecha).substring(0, 10);
         if (!formatted[dateStr]) formatted[dateStr] = [];
-        const color = coloresTipos[act.tipo?.toLowerCase()] || coloresTipos['otro'];
+        const color = obtenerColorTipo(act.tipo);
         formatted[dateStr].push({ key: `act_${act.id_actividad}`, color, ...act });
       });
 
@@ -103,7 +152,7 @@ export default function Calendario({ navigation }) {
         if (!formatted[dateStr]) formatted[dateStr] = [];
         formatted[dateStr].push({
           key: `asm_${asm.id_asamblea}`,
-          color: coloresTipos['asamblea'],
+          color: obtenerColorTipo('asamblea'),
           tipo: 'Asamblea',
           esAsamblea: true,
           ...asm
@@ -150,7 +199,22 @@ export default function Calendario({ navigation }) {
   useEffect(() => {
     fetchEventos();
     cargarTodosLosDirigentes();
-    AsyncStorage.getItem('token').then(setToken);
+    AsyncStorage.getItem('token').then((tok) => {
+      setToken(tok);
+      if (tok) {
+        fetch(`${API_URL}/comites/mis-permisos`, {
+          headers: { Authorization: `Bearer ${tok}` }
+        })
+          .then(r => r.json())
+          .then(data => {
+            setPermisosComite(data);
+            if (Array.isArray(data.comites_con_permiso_actividades)) {
+              setComitesConPermiso(data.comites_con_permiso_actividades);
+            }
+          })
+          .catch(() => {});
+      }
+    });
   }, []);
 
   const estaBloqueadaConfirmacion = (fechaActividadStr) => {
@@ -208,13 +272,18 @@ export default function Calendario({ navigation }) {
   };
 
   const abrirModalCrear = () => {
+    if (!puedeCrearActividades) {
+      Alert.alert('Acceso restringido', 'Tu comité no tiene permisos para crear actividades.');
+      return;
+    }
     const fechaBase = diaSeleccionado ? new Date(`${diaSeleccionado}T12:00:00`) : new Date();
     const tipos = obtenerTiposPermitidos();
+    const defaultTipo = (comite && tipos.includes(comite)) ? comite : (tipos[0] || 'Otro');
     setActividadEditandoId(null);
     setNuevaActividad({
       titulo: '', descripcion: '', fechaObj: fechaBase,
       responsable: user?.dirigente ? `${user.dirigente.nombre} ${user.dirigente.apellido}` : '',
-      tipo: tipos[0],
+      tipo: defaultTipo,
       verificarAsistencia: true,
       esAsamblea: false
     });
@@ -226,12 +295,16 @@ export default function Calendario({ navigation }) {
     const [y, m, d] = fechaStr.split('-').map(Number);
     setActividadEditandoId(actividad.id_actividad);
     const tipos = obtenerTiposPermitidos();
+    const defaultTipo = (comite && tipos.includes(comite)) ? comite : (tipos[0] || 'Otro');
+    const tipoVal = actividad.esAsamblea
+      ? 'Asamblea'
+      : (tipos.includes(actividad.tipo) ? actividad.tipo : defaultTipo);
     setNuevaActividad({
       titulo: actividad.titulo || '',
       descripcion: actividad.descripcion || '',
       fechaObj: new Date(y, m - 1, d),
       responsable: actividad.responsable || (user?.dirigente ? `${user.dirigente.nombre} ${user.dirigente.apellido}` : ''),
-      tipo: actividad.esAsamblea ? 'Asamblea' : (tipos.includes(actividad.tipo) ? actividad.tipo : tipos[0]),
+      tipo: tipoVal,
       verificarAsistencia: actividad.verificar_asistencia !== false,
       esAsamblea: !!actividad.esAsamblea
     });
@@ -281,9 +354,13 @@ export default function Calendario({ navigation }) {
         };
       }
 
+      const currentToken = token || (await AsyncStorage.getItem('token'));
       const response = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {})
+        },
         body: JSON.stringify(bodyData)
       });
 
@@ -422,21 +499,34 @@ export default function Calendario({ navigation }) {
 
   const puedeGestionarActividad = (() => {
     if (!actividadSeleccionada) return false;
-    if (rol === 'Coordinación') return true;
+    if (esCoordinacion) return true;
     if (actividadSeleccionada.esAsamblea) {
       return esEncargadoAsamblea(actividadSeleccionada);
     }
-    return (comite && actividadSeleccionada.tipo && comite.toLowerCase() === actividadSeleccionada.tipo.toLowerCase()) || esResponsable(actividadSeleccionada);
+    const esMismoComite = comite && actividadSeleccionada.tipo && comite.toLowerCase() === actividadSeleccionada.tipo.toLowerCase();
+    const esTipoOtro = actividadSeleccionada.tipo && actividadSeleccionada.tipo.toLowerCase() === 'otro';
+    return (puedeCrearActividades && (esMismoComite || (esTipoOtro && esResponsable(actividadSeleccionada)))) || esResponsable(actividadSeleccionada);
   })();
 
-  const coloresLeyenda = [
-    { color: '#FF9800', label: 'Asamblea' },
-    { color: '#4CAF50', label: 'Reunión' },
-    { color: '#E50F0F', label: 'Religioso' },
-    { color: '#2196F3', label: 'Integración' },
-    { color: '#FFFF00', label: 'Redes' },
-    { color: '#9C27B0', label: 'Otro' },
-  ];
+  const coloresLeyenda = useMemo(() => {
+    const items = [
+      { color: obtenerColorTipo('asamblea'), label: 'Asamblea' },
+      { color: obtenerColorTipo('reunión'), label: 'Reunión' },
+    ];
+
+    comitesConPermiso.forEach((nombre) => {
+      const norm = nombre.trim().toLowerCase();
+      if (norm !== 'asamblea' && norm !== 'reunión' && norm !== 'reunion' && norm !== 'otro') {
+        items.push({
+          color: obtenerColorTipo(nombre),
+          label: nombre,
+        });
+      }
+    });
+
+    items.push({ color: obtenerColorTipo('otro'), label: 'Otro' });
+    return items;
+  }, [comitesConPermiso]);
 
   return (
     <View style={styles.container}>
@@ -551,9 +641,11 @@ export default function Calendario({ navigation }) {
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      <TouchableOpacity style={styles.fab} onPress={abrirModalCrear} activeOpacity={0.8}>
-        <Ionicons name="add" size={26} color="#fff" />
-      </TouchableOpacity>
+      {puedeCrearActividades && (
+        <TouchableOpacity style={styles.fab} onPress={abrirModalCrear} activeOpacity={0.8}>
+          <Ionicons name="add" size={26} color="#fff" />
+        </TouchableOpacity>
+      )}
 
       <Modal visible={modalDetalleVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
@@ -681,9 +773,11 @@ export default function Calendario({ navigation }) {
                   if (!verificarAsistencia) return null;
                   let mostrarAsistentes = false;
                   if (actividadSeleccionada.esAsamblea) {
-                    mostrarAsistentes = rol === 'Coordinación' || esEncargadoAsamblea(actividadSeleccionada);
+                    mostrarAsistentes = esCoordinacion || esEncargadoAsamblea(actividadSeleccionada);
                   } else {
-                    mostrarAsistentes = rol === 'Coordinación' || comite === actividadSeleccionada.tipo;
+                    const esMismoComite = comite && actividadSeleccionada.tipo && comite.toLowerCase() === actividadSeleccionada.tipo.toLowerCase();
+                    const esTipoOtro = actividadSeleccionada.tipo && actividadSeleccionada.tipo.toLowerCase() === 'otro';
+                    mostrarAsistentes = esCoordinacion || esMismoComite || (esTipoOtro && esResponsable(actividadSeleccionada));
                   }
 
                   if (mostrarAsistentes) {
@@ -854,15 +948,24 @@ export default function Calendario({ navigation }) {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalTipoVisible(false)}>
           <View style={styles.tipoModalContent}>
             <Text style={styles.tipoModalTitle}>Selecciona un tipo</Text>
-            {obtenerTiposPermitidos().map((opcion, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.tipoOption}
-                onPress={() => { setNuevaActividad({ ...nuevaActividad, tipo: opcion }); setModalTipoVisible(false); }}
-              >
-                <Text style={styles.tipoOptionText}>{opcion}</Text>
-              </TouchableOpacity>
-            ))}
+            {obtenerTiposPermitidos().map((opcion, index) => {
+              const dotColor = obtenerColorTipo(opcion);
+              return (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.tipoOption}
+                  onPress={() => {
+                    setNuevaActividad({ ...nuevaActividad, tipo: opcion });
+                    setModalTipoVisible(false);
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={[styles.legendDot, { backgroundColor: dotColor, marginRight: 10 }]} />
+                    <Text style={styles.tipoOptionText}>{opcion}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </TouchableOpacity>
       </Modal>

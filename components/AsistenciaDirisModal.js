@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, ActivityIndicator, Alert, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  Platform,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Circle } from 'react-native-svg';
 import { API_URL } from '../api';
 
 let DateTimePicker = null;
@@ -12,11 +23,13 @@ if (Platform.OS !== 'web') {
 function hoy() {
   return new Date().toISOString().slice(0, 10);
 }
+
 function hace30Dias() {
   const d = new Date();
   d.setDate(d.getDate() - 30);
   return d.toISOString().slice(0, 10);
 }
+
 function formatDate(iso) {
   if (!iso) return '';
   const datePart = String(iso).split('T')[0].split(' ')[0];
@@ -66,15 +79,22 @@ function DateField({ label, value, onChange }) {
         />
       ) : (
         <>
-          <TouchableOpacity 
-            style={styles.nativeDateInput} 
+          <TouchableOpacity
+            style={styles.nativeDateInput}
             onPress={() => setMostrarPicker(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="calendar-outline" size={16} color="#64748B" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#334155', fontSize: 14, fontWeight: '500' }}>{value}</Text>
+            <Ionicons
+              name="calendar-outline"
+              size={16}
+              color="#64748B"
+              style={{ marginRight: 8 }}
+            />
+            <Text style={{ color: '#334155', fontSize: 14, fontWeight: '500' }}>
+              {value}
+            </Text>
           </TouchableOpacity>
-          
+
           {mostrarPicker && DateTimePicker && (
             <DateTimePicker
               value={parseFecha(value)}
@@ -90,14 +110,71 @@ function DateField({ label, value, onChange }) {
 }
 
 function BarraPorcentaje({ pct, color }) {
+  const safePct = Math.min(100, Math.max(0, Number(pct) || 0));
   return (
     <View style={styles.barraFondo}>
       <View
         style={[
           styles.barraRelleno,
-          { width: `${pct}%`, backgroundColor: color || '#F59E0B' },
+          { width: `${safePct}%`, backgroundColor: color || '#F59E0B' },
         ]}
       />
+    </View>
+  );
+}
+
+function RadialProgress({
+  percentage = 0,
+  color = '#F59E0B',
+  trackColor,
+  size = 100,
+  strokeWidth = 9,
+  showLabel = true,
+}) {
+  const safePct = Math.min(100, Math.max(0, Number(percentage) || 0));
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (safePct / 100) * circumference;
+  const bgTrackColor = trackColor || `${color}28`;
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={bgTrackColor}
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </Svg>
+
+      {showLabel && (
+        <View style={styles.radialCenterLabel} pointerEvents="none">
+          <Text style={[styles.radialPctText, { color }]}>
+            {Math.round(safePct)}%
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -128,11 +205,11 @@ export default function AsistenciaDirisModal({
     setCargandoLista(true);
     try {
       const res = await fetch(`${API_URL}/dirigentes`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
-        setDirigentes(data.filter(d => d.rol !== 'Asesoría'));
+        setDirigentes(data.filter((d) => d.rol !== 'Asesoría'));
       }
     } catch (e) {
       console.error('Error cargando dirigentes:', e);
@@ -196,7 +273,6 @@ export default function AsistenciaDirisModal({
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalBox}>
-          
           <View style={styles.headerRow}>
             <View style={styles.iconContainer}>
               <Ionicons name="checkbox-outline" size={24} color="#D97706" />
@@ -205,17 +281,20 @@ export default function AsistenciaDirisModal({
               <Text style={styles.modalBoxTitle}>Asistencia de Dirigentes</Text>
               <Text style={styles.modalBoxSub}>Toma o verifica el registro actual</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeIconBtn} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeIconBtn}
+              activeOpacity={0.7}
+            >
               <Ionicons name="close" size={20} color="#475569" />
             </TouchableOpacity>
           </View>
 
           {!mostrarResultados ? (
             <>
-              {/* Opciones de tomar asistencia (QR / Código) */}
               <View style={styles.qrCodeRow}>
-                <TouchableOpacity 
-                  style={styles.btnQR} 
+                <TouchableOpacity
+                  style={styles.btnQR}
                   onPress={() => {
                     onClose();
                     onOpenQr();
@@ -226,8 +305,8 @@ export default function AsistenciaDirisModal({
                   <Text style={styles.btnTextOrange}>Escanear QR</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
-                  style={styles.btnCodigo} 
+                <TouchableOpacity
+                  style={styles.btnCodigo}
                   onPress={() => {
                     onClose();
                     onOpenCodigo();
@@ -239,9 +318,8 @@ export default function AsistenciaDirisModal({
                 </TouchableOpacity>
               </View>
 
-              {/* Botón para ver/verificar asistencia general de diris */}
-              <TouchableOpacity 
-                style={styles.btnVerAsistencia} 
+              <TouchableOpacity
+                style={styles.btnVerAsistencia}
                 onPress={() => {
                   onClose();
                   onGoToAsistenciaDiris();
@@ -252,9 +330,8 @@ export default function AsistenciaDirisModal({
                 <Text style={styles.btnTextOrange}>Asistencia Dirigentes</Text>
               </TouchableOpacity>
 
-              {/* Botón para consultar porcentaje de asistencia de dirigentes */}
-              <TouchableOpacity 
-                style={styles.btnPorcentajeDirigentes} 
+              <TouchableOpacity
+                style={styles.btnPorcentajeDirigentes}
                 onPress={() => setMostrarResultados(true)}
                 activeOpacity={0.85}
               >
@@ -263,11 +340,14 @@ export default function AsistenciaDirisModal({
               </TouchableOpacity>
             </>
           ) : (
-            <>
-              {/* Vista de búsqueda de dirigente */}
+            <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.searchView}>
                 <View style={styles.searchHeader}>
-                  <TouchableOpacity onPress={volverAlMenu} style={styles.backBtn} activeOpacity={0.7}>
+                  <TouchableOpacity
+                    onPress={volverAlMenu}
+                    style={styles.backBtn}
+                    activeOpacity={0.7}
+                  >
                     <Ionicons name="chevron-back" size={24} color="#64748B" />
                   </TouchableOpacity>
                   <Text style={styles.searchTitle}>Consultar Asistencia</Text>
@@ -283,35 +363,82 @@ export default function AsistenciaDirisModal({
                   <>
                     <Text style={styles.buscarLabel}>Seleccionar Dirigente</Text>
                     <ScrollView style={styles.tribuLista} showsVerticalScrollIndicator={false}>
-                      {dirigentes.map(d => (
-                        <TouchableOpacity
-                          key={d.id_dirigente}
-                          style={[styles.tribuItem, dirigenteSeleccionado?.id_dirigente === d.id_dirigente && styles.tribuItemSelected]}
-                          onPress={() => { setDirigenteSeleccionado(d); setResultadoDirigente(null); }}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="person" size={14} color={dirigenteSeleccionado?.id_dirigente === d.id_dirigente ? '#B45309' : '#64748B'} />
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.tribuNombreItem, dirigenteSeleccionado?.id_dirigente === d.id_dirigente && styles.tribuNombreItemSelected]}>
-                              {d.nombre} {d.apellido}
-                            </Text>
-                            {d.comite ? <Text style={{ fontSize: 11, color: '#94A3B8' }}>{d.comite}</Text> : null}
-                          </View>
-                          {dirigenteSeleccionado?.id_dirigente === d.id_dirigente && (
-                            <Ionicons name="checkmark-circle" size={18} color="#D97706" />
-                          )}
-                        </TouchableOpacity>
-                      ))}
+                      {dirigentes.map((d) => {
+                        const selected =
+                          dirigenteSeleccionado?.id_dirigente === d.id_dirigente;
+                        return (
+                          <TouchableOpacity
+                            key={d.id_dirigente}
+                            style={[
+                              styles.tribuItem,
+                              selected && styles.tribuItemSelected,
+                            ]}
+                            onPress={() => {
+                              setDirigenteSeleccionado(d);
+                              setResultadoDirigente(null);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons
+                              name="person"
+                              size={14}
+                              color={selected ? '#B45309' : '#64748B'}
+                            />
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.tribuNombreItem,
+                                  selected && styles.tribuNombreItemSelected,
+                                ]}
+                              >
+                                {d.nombre} {d.apellido}
+                              </Text>
+                              {d.comite ? (
+                                <Text style={{ fontSize: 11, color: '#94A3B8' }}>
+                                  {d.comite}
+                                </Text>
+                              ) : null}
+                            </View>
+                            {selected && (
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={18}
+                                color="#D97706"
+                              />
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
                     </ScrollView>
 
                     {dirigenteSeleccionado && (
                       <View style={styles.seleccionCard}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
                           <View>
-                            <Text style={styles.seleccionNombre}>{dirigenteSeleccionado.nombre} {dirigenteSeleccionado.apellido}</Text>
-                            <Text style={styles.seleccionTribu}>{dirigenteSeleccionado.rol}{dirigenteSeleccionado.comite ? ` · ${dirigenteSeleccionado.comite}` : ''}</Text>
+                            <Text style={styles.seleccionNombre}>
+                              {dirigenteSeleccionado.nombre}{' '}
+                              {dirigenteSeleccionado.apellido}
+                            </Text>
+                            <Text style={styles.seleccionTribu}>
+                              {dirigenteSeleccionado.rol}
+                              {dirigenteSeleccionado.comite
+                                ? ` · ${dirigenteSeleccionado.comite}`
+                                : ''}
+                            </Text>
                           </View>
-                          <TouchableOpacity onPress={() => { setDirigenteSeleccionado(null); setResultadoDirigente(null); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                          <TouchableOpacity
+                            onPress={() => {
+                              setDirigenteSeleccionado(null);
+                              setResultadoDirigente(null);
+                            }}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          >
                             <Ionicons name="close-circle" size={22} color="#94A3B8" />
                           </TouchableOpacity>
                         </View>
@@ -319,75 +446,105 @@ export default function AsistenciaDirisModal({
                     )}
 
                     <View style={styles.fechasRow}>
-                      <DateField label="Desde" value={desdeDirigente} onChange={setDesdeDirigente} />
+                      <DateField
+                        label="Desde"
+                        value={desdeDirigente}
+                        onChange={setDesdeDirigente}
+                      />
                       <View style={{ width: 12 }} />
-                      <DateField label="Hasta" value={hastaDirigente} onChange={setHastaDirigente} />
+                      <DateField
+                        label="Hasta"
+                        value={hastaDirigente}
+                        onChange={setHastaDirigente}
+                      />
                     </View>
 
                     <TouchableOpacity
-                      style={[styles.buscarBtn, cargandoDirigente && { opacity: 0.6 }]}
+                      style={[
+                        styles.buscarBtn,
+                        (cargandoDirigente || !dirigenteSeleccionado) && {
+                          opacity: 0.6,
+                        },
+                      ]}
                       onPress={buscarDirigente}
                       disabled={cargandoDirigente || !dirigenteSeleccionado}
                       activeOpacity={0.85}
                     >
-                      {cargandoDirigente
-                        ? <ActivityIndicator color="#fff" size="small" />
-                        : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="search" size={18} color="#fff" /><Text style={styles.buscarBtnText}>Buscar</Text></View>
-                      }
+                      {cargandoDirigente ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                      ) : (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Ionicons name="search" size={18} color="#fff" />
+                          <Text style={styles.buscarBtnText}>Buscar</Text>
+                        </View>
+                      )}
                     </TouchableOpacity>
                   </>
                 )}
 
                 {resultadoDirigente && (
                   <View style={styles.resultadoCard}>
-                    <Text style={styles.resultadoTitulo}>{resultadoDirigente.dirigente.nombre} {resultadoDirigente.dirigente.apellido}</Text>
+                    <Text style={styles.resultadoTitulo}>
+                      {resultadoDirigente.dirigente?.nombre}{' '}
+                      {resultadoDirigente.dirigente?.apellido}
+                    </Text>
                     <Text style={styles.resultadoSubtitulo}>
-                      Período: {formatDate(resultadoDirigente.desde)} — {formatDate(resultadoDirigente.hasta)}
+                      Período: {formatDate(resultadoDirigente.desde)} —{' '}
+                      {formatDate(resultadoDirigente.hasta)}
                     </Text>
 
-                    <View style={styles.statRow}>
-                      <Text style={styles.statLabel}>Asistencias totales</Text>
-                      <Text style={styles.statValue}>{resultadoDirigente.total_asistencias} / {resultadoDirigente.total_posibles}</Text>
-                    </View>
-                    <View style={styles.statRow}>
-                      <Text style={styles.statLabel}>Asistencia global</Text>
-                      <Text style={styles.statValue}>{resultadoDirigente.porcentaje_global}%</Text>
-                    </View>
-                    <BarraPorcentaje pct={resultadoDirigente.porcentaje_global} color="#F59E0B" />
-
-                    {resultadoDirigente.desde && resultadoDirigente.hasta && (
-                      <View>
-                        <View style={[styles.statRow, { marginTop: 12 }]}>
-                          <Text style={styles.statLabel}>En el período</Text>
-                          <Text style={styles.statValue}>{resultadoDirigente.porcentaje_rango}%</Text>
+                    <View style={styles.ringsContainer}>
+                      <View style={styles.ringItem}>
+                        <RadialProgress
+                          percentage={resultadoDirigente.porcentaje_global}
+                          color="#F59E0B"
+                          size={100}
+                          strokeWidth={9}
+                        />
+                        <View style={styles.ringInfo}>
+                          <Text style={styles.ringLabel}>Asistencia Global</Text>
+                          <Text style={styles.ringValue}>
+                            {Number(resultadoDirigente.porcentaje_global ?? 0).toFixed(1)}%
+                          </Text>
+                          <Text style={styles.ringDetail}>
+                            {resultadoDirigente.total_asistencias ?? 0} /{' '}
+                            {resultadoDirigente.total_posibles ?? 0} días
+                          </Text>
                         </View>
-                        <BarraPorcentaje pct={resultadoDirigente.porcentaje_rango} color="#10B981" />
-                        <Text style={styles.statDetail}>{resultadoDirigente.rango_presentes} / {resultadoDirigente.rango_posibles} posibles</Text>
                       </View>
-                    )}
 
-                    {resultadoDirigente.registros_rango && resultadoDirigente.registros_rango.length > 0 && (
-                      <View style={{ marginTop: 12 }}>
-                        <Text style={styles.statLabel}>Días registrados en el período</Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.fechasScroll}>
-                          <View style={styles.fechasChips}>
-                            {resultadoDirigente.registros_rango.map((r, i) => (
-                              <View key={i} style={[styles.fechaChip, r.estado === 'Tarde' && { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-                                <Text style={[styles.fechaChipText, r.estado === 'Tarde' && { color: '#D97706' }]}>
-                                  {formatDate(r.fecha)} {r.estado === 'Tarde' ? '· Tarde' : ''}
-                                </Text>
-                              </View>
-                            ))}
+                      {resultadoDirigente.desde && resultadoDirigente.hasta && (
+                        <View style={styles.ringItem}>
+                          <RadialProgress
+                            percentage={resultadoDirigente.porcentaje_rango}
+                            color="#10B981"
+                            size={100}
+                            strokeWidth={9}
+                          />
+                          <View style={styles.ringInfo}>
+                            <Text style={styles.ringLabel}>En el Período</Text>
+                            <Text style={styles.ringValue}>
+                              {Number(resultadoDirigente.porcentaje_rango ?? 0).toFixed(1)}%
+                            </Text>
+                            <Text style={styles.ringDetail}>
+                              {resultadoDirigente.rango_presentes ?? 0} /{' '}
+                              {resultadoDirigente.rango_posibles ?? 0} días
+                            </Text>
                           </View>
-                        </ScrollView>
-                      </View>
-                    )}
+                        </View>
+                      )}
+                    </View>
                   </View>
                 )}
               </View>
-            </>
+            </ScrollView>
           )}
-
         </View>
       </View>
     </Modal>
@@ -396,17 +553,17 @@ export default function AsistenciaDirisModal({
 
 const styles = StyleSheet.create({
   modalOverlay: {
-    flex: 1, 
+    flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center', 
+    justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalBox: {
-    backgroundColor: '#FFFFFF', 
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 22, 
-    width: '100%', 
+    padding: 22,
+    width: '100%',
     maxWidth: 400,
     maxHeight: '90%',
     shadowColor: '#000',
@@ -432,9 +589,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  modalBoxTitle: { 
-    fontWeight: '700', 
-    fontSize: 16, 
+  modalBoxTitle: {
+    fontWeight: '700',
+    fontSize: 16,
     color: '#1E293B',
   },
   modalBoxSub: {
@@ -523,8 +680,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
-
-  /* Search view styles */
   searchView: {
     width: '100%',
   },
@@ -609,34 +764,34 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 2,
   },
-  fechasRow: { 
-    flexDirection: 'row', 
-    marginBottom: 16 
+  fechasRow: {
+    flexDirection: 'row',
+    marginBottom: 16,
   },
-  dateField: { 
-    flex: 1 
+  dateField: {
+    flex: 1,
   },
-  dateLabel: { 
-    fontSize: 13, 
-    color: '#475569', 
-    marginBottom: 6, 
-    fontWeight: '600' 
+  dateLabel: {
+    fontSize: 13,
+    color: '#475569',
+    marginBottom: 6,
+    fontWeight: '600',
   },
   nativeDateInput: {
-    borderWidth: 1, 
-    borderColor: '#E2E8F0', 
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
-    paddingHorizontal: 14, 
+    paddingHorizontal: 14,
     paddingVertical: 12,
     backgroundColor: '#F8FAFC',
     flexDirection: 'row',
     alignItems: 'center',
   },
   buscarBtn: {
-    backgroundColor: '#D97706', 
+    backgroundColor: '#D97706',
     borderRadius: 12,
-    paddingVertical: 14, 
-    alignItems: 'center', 
+    paddingVertical: 14,
+    alignItems: 'center',
     marginBottom: 16,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -647,10 +802,10 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  buscarBtnText: { 
-    color: '#FFFFFF', 
+  buscarBtnText: {
+    color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 15 
+    fontSize: 15,
   },
   resultadoCard: {
     backgroundColor: '#FFFFFF',
@@ -671,56 +826,63 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginBottom: 12,
   },
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  barraFondo: {
+    height: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  barraRelleno: {
+    height: 6,
+    borderRadius: 4,
+  },
+  radialCenterLabel: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
-    marginBottom: 6,
+    justifyContent: 'center',
   },
-  statLabel: {
-    fontSize: 13,
-    color: '#475569',
+  radialPctText: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  ringsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    marginTop: 12,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+  },
+  ringItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  ringInfo: {
+    marginTop: 10,
+    alignItems: 'center',
+  },
+  ringLabel: {
+    fontSize: 11,
     fontWeight: '600',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    textAlign: 'center',
   },
-  statValue: {
-    fontSize: 14,
-    fontWeight: '700',
+  ringValue: {
+    fontSize: 22,
+    fontWeight: '800',
     color: '#1E293B',
-  },
-  statDetail: {
-    fontSize: 12,
-    color: '#64748B',
     marginTop: 4,
   },
-  fechasScroll: {
-    marginTop: 8,
-  },
-  fechasChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  fechaChip: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-  },
-  fechaChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#B45309',
-  },
-  barraFondo: { 
-    height: 6, 
-    backgroundColor: '#F1F5F9', 
-    borderRadius: 4, 
-    overflow: 'hidden' 
-  },
-  barraRelleno: { 
-    height: 6, 
-    borderRadius: 4 
+  ringDetail: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 2,
+    textAlign: 'center',
   },
 });
