@@ -31,6 +31,7 @@ export default function CalificacionesAsambleas({ navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [asambleaSeleccionada, setAsambleaSeleccionada] = useState(null);
   const [reseñas, setReseñas] = useState([]);
+  const [resumenModal, setResumenModal] = useState({ promedio: null, total: 0 });
   const [cargandoReseñas, setCargandoReseñas] = useState(false);
 
   useEffect(() => {
@@ -56,6 +57,10 @@ export default function CalificacionesAsambleas({ navigation }) {
 
   const abrirModalReseñas = async (asamblea) => {
     setAsambleaSeleccionada(asamblea);
+    setResumenModal({
+      promedio: asamblea.promedio_estrellas ?? asamblea.calificacion_promedio ?? null,
+      total: Number(asamblea.total_calificaciones ?? asamblea.cantidad_calificaciones ?? 0),
+    });
     setModalVisible(true);
     setCargandoReseñas(true);
     try {
@@ -63,8 +68,15 @@ export default function CalificacionesAsambleas({ navigation }) {
       const data = await res.json();
       if (Array.isArray(data)) {
         setReseñas(data);
+        const total = data.length;
+        const avg = total > 0 ? Number((data.reduce((s, r) => s + Number(r.estrellas || 0), 0) / total).toFixed(1)) : null;
+        setResumenModal({ promedio: avg, total });
       } else if (data.calificaciones && Array.isArray(data.calificaciones)) {
         setReseñas(data.calificaciones);
+        setResumenModal({
+          promedio: data.promedio !== null && data.promedio !== undefined ? Number(data.promedio) : null,
+          total: Number(data.total ?? data.calificaciones.length ?? 0),
+        });
       } else {
         setReseñas([]);
       }
@@ -76,19 +88,21 @@ export default function CalificacionesAsambleas({ navigation }) {
     }
   };
 
-  const renderEstrellasMini = (promedio) => {
-    const valor = Number(promedio) || 0;
+  const renderEstrellasMini = (promedio, totalCalificaciones) => {
+    const total = Number(totalCalificaciones) || 0;
+    const valor = Number(promedio);
+    const tieneCalificaciones = total > 0 && Number.isFinite(valor);
     return (
       <View style={styles.promedioRow}>
         <Ionicons name="star" size={16} color="#FFA726" />
-        <Text style={styles.promedioTexto}>{valor > 0 ? valor.toFixed(1) : 'Sin calificar'}</Text>
+        <Text style={styles.promedioTexto}>{tieneCalificaciones ? valor.toFixed(1) : 'Sin calificar'}</Text>
       </View>
     );
   };
 
   const renderItemAsamblea = ({ item }) => {
-    const promedio = Number(item.promedio_estrellas || item.calificacion_promedio || 0);
-    const totalCalificaciones = item.total_calificaciones || item.cantidad_calificaciones || 0;
+    const promedio = item.promedio_estrellas ?? item.calificacion_promedio ?? 0;
+    const totalCalificaciones = Number(item.total_calificaciones ?? item.cantidad_calificaciones ?? 0);
 
     return (
       <TouchableOpacity
@@ -111,7 +125,7 @@ export default function CalificacionesAsambleas({ navigation }) {
         </View>
 
         <View style={styles.cardFooter}>
-          {renderEstrellasMini(promedio)}
+          {renderEstrellasMini(promedio, totalCalificaciones)}
           <Text style={styles.totalVotosTexto}>
             {totalCalificaciones} {totalCalificaciones === 1 ? 'opinión' : 'opiniones'}
           </Text>
@@ -121,7 +135,7 @@ export default function CalificacionesAsambleas({ navigation }) {
           <BotonCalificarAsamblea 
             asamblea={item} 
             idDirigente={idUsuarioActual}
-            yaCalificado={item.calificaciones?.some(c => c.id_dirigente === idUsuarioActual)}
+            yaCalificado={item.calificaciones?.some(c => Number(c.id_dirigente) === Number(idUsuarioActual))}
             onCalificado={() => cargarAsambleas()} 
           />
         </View>
@@ -202,6 +216,19 @@ export default function CalificacionesAsambleas({ navigation }) {
                 {/* TÍTULO ASAMBLEA */}
                 <View style={styles.modalTituloBox}>
                   <Text style={styles.modalTituloAsamblea}>{asambleaSeleccionada.titulo}</Text>
+                  <View style={styles.modalResumenRow}>
+                    <View style={styles.promedioRow}>
+                      <Ionicons name="star" size={15} color="#D97706" />
+                      <Text style={styles.promedioTexto}>
+                        {resumenModal.total > 0 && resumenModal.promedio !== null
+                          ? Number(resumenModal.promedio).toFixed(1)
+                          : 'Sin calificar'}
+                      </Text>
+                    </View>
+                    <Text style={styles.totalVotosTexto}>
+                      {resumenModal.total} {resumenModal.total === 1 ? 'opinión' : 'opiniones'}
+                    </Text>
+                  </View>
                 </View>
 
                 {/* ENCARGADOS */}
@@ -459,6 +486,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#D97706',
+  },
+  modalResumenRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#FDE68A',
   },
   seccionModal: {
     marginBottom: 12,

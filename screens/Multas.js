@@ -70,7 +70,7 @@ export default function Multas({ navigation }) {
   const tienePermisoMultas = Boolean(permisosComite?.puede_poner_multas);
 
   const puedeGestionarMultas = Boolean(
-    esCoordinacion || esEconomico || tienePermisoMultas
+    esCoordinacion || tienePermisoMultas
   );
 
   const totalConFormato = `${Number(resumen.reduce((acc, r) => acc + Number(r.monto), 0)).toLocaleString()}`;
@@ -115,9 +115,19 @@ export default function Multas({ navigation }) {
 
   let dirigentesAgrupados = dirigentes.filter(d => Number(d.total) > 0);
 
-  if (comite === 'Integración' || rol === 'Integración') {
-    // Si es del comité de integración, mostrar dirigentes que tienen multas de integración
-    dirigentesAgrupados = dirigentesAgrupados.filter(d => d.tieneMultaIntegracion);
+  const normalizarMultaTxt = (txt) =>
+    (txt || '').toString().trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  const comiteNormUsuario = normalizarMultaTxt(comite || (rol === 'Integración' ? 'Integración' : ''));
+  if (!esCoordinacion && !esEconomico && comiteNormUsuario) {
+    // Mostrar dirigentes que tienen multas relacionadas con el comité del usuario
+    dirigentesAgrupados = dirigentesAgrupados.filter((d) =>
+      (d.multas || []).some((m) => {
+        const origenNorm = normalizarMultaTxt(m.comite_origen);
+        const motivoNorm = normalizarMultaTxt(m.motivo);
+        return origenNorm === comiteNormUsuario || motivoNorm.includes(comiteNormUsuario);
+      })
+    );
   }
   // Coordinación, ADMIN y Económico ven todos los dirigentes con multas
 

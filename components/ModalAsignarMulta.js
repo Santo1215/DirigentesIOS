@@ -33,11 +33,11 @@ export default function ModalAsignarMulta({
   const { rol, comite } = user.dirigente;
 
   const esCoordinacion = rol === 'Coordinación' || rol === 'ADMIN';
-  const esEconomico = comite === 'Económico';
+  const esEconomico = (comite || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'economico';
   const tienePermisoMultas = Boolean(permisosComite?.puede_poner_multas);
 
   const puedePonerMultasGenerales = Boolean(
-    esCoordinacion || esEconomico
+    esCoordinacion || (esEconomico && tienePermisoMultas)
   );
   useEffect(() => {
     if (!visible) return;
@@ -84,8 +84,9 @@ export default function ModalAsignarMulta({
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMsg('No se pudo asignar la multa');
+        setErrorMsg(data.error || data.message || 'No se pudo asignar la multa');
         return;
       }
 

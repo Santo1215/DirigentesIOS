@@ -51,8 +51,9 @@ export default function ModalDetalleMultas({ visible, dirigente, token, onClose,
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMsg('No se pudo eliminar la multa');
+        setErrorMsg(data.error || data.message || 'No se pudo eliminar la multa');
         setConfirmId(null);
         return;
       }
@@ -79,30 +80,68 @@ export default function ModalDetalleMultas({ visible, dirigente, token, onClose,
     return `${dia} de ${mes} de ${año}`;
   };
 
+  const normalizar = (txt) =>
+    (txt || '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  const obtenerComiteDeMulta = (item) => {
+    if (item?.comite_origen && normalizar(item.comite_origen)) {
+      return normalizar(item.comite_origen);
+    }
+    const motivoNorm = normalizar(item?.motivo);
+    const motivosGenerales = [
+      'retraso',
+      'inasistencia injustificada',
+      'simbolos',
+      'incumplimiento de tareas',
+    ];
+    if (!motivoNorm || motivosGenerales.includes(motivoNorm)) {
+      return 'economico';
+    }
+    const comitesConMulta = Array.isArray(permisosComite?.comites_con_permiso_multas)
+      ? permisosComite.comites_con_permiso_multas
+      : [];
+    for (const c of comitesConMulta) {
+      const cNorm = normalizar(c);
+      if (cNorm && motivoNorm.includes(cNorm)) {
+        return cNorm;
+      }
+    }
+    if (motivoNorm.startsWith('incumplimiento de ')) {
+      return motivoNorm.slice('incumplimiento de '.length).trim();
+    }
+    if (motivoNorm.startsWith('incumplimiento ')) {
+      return motivoNorm.slice('incumplimiento '.length).trim();
+    }
+    return 'economico';
+  };
+
   // Mostrar todas las multas del dirigente (tanto de Integración como de Económico/Generales)
   const multasFiltradas = multas;
 
   const puedeEliminar = (item) => {
-    const motivoLower = item.motivo ? item.motivo.toLowerCase() : '';
-    const esIntegracionMotivo = motivoLower.includes('integración') || motivoLower.includes('integracion');
-    
-    if (rol === 'Coordinación' || rol === 'ADMIN') {
+    const rolNorm = normalizar(rol);
+    if (rolNorm === 'coordinacion' || rolNorm === 'admin') {
       return true;
     }
 
-    if (comite === 'Integración' || rol === 'Integración') {
-      return esIntegracionMotivo;
-    }
-    
-    if (comite === 'Económico') {
-      return !esIntegracionMotivo;
+    if (!permisosComite?.puede_poner_multas) {
+      return false;
     }
 
-    if (permisosComite?.puede_poner_multas) {
-      return true;
+    const comiteAutor = normalizar(
+      comite || permisosComite?.comite || (rolNorm === 'integracion' ? 'integracion' : '')
+    );
+    if (!comiteAutor) {
+      return false;
     }
 
-    return false;
+    const comiteMulta = obtenerComiteDeMulta(item);
+    return comiteAutor === comiteMulta;
   };
 
   return (

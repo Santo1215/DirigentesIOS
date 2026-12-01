@@ -424,7 +424,7 @@ export default function AsistenciaMenu({ navigation }) {
             <View style={styles.reporteHeader}>
               <View>
                 <Text style={styles.reporteTitulo}>Reporte de Asistencia</Text>
-                <Text style={styles.reporteSubtitulo}>Top 3 tribus con mayor asistencia global</Text>
+                <Text style={styles.reporteSubtitulo}>Top 5 tribus con mayor asistencia global</Text>
               </View>
               <TouchableOpacity 
                 style={styles.closeIconBtn} 
@@ -462,7 +462,7 @@ export default function AsistenciaMenu({ navigation }) {
                   Período: {formatDate(resultado.desde)} — {formatDate(resultado.hasta)}
                 </Text>
 
-                {resultado.tribus.length === 0 ? (
+                {!Array.isArray(resultado.tribus) || resultado.tribus.length === 0 ? (
                   <Text style={styles.sinDatosText}>
                     No hay registros de asistencia en ese período.
                   </Text>
@@ -473,7 +473,7 @@ export default function AsistenciaMenu({ navigation }) {
                     return (
                       <View key={t.id_tribu} style={styles.tribCard}>
                         <View style={styles.tribRow}>
-                          <Text style={styles.medal}>{MEDAL[i]}</Text>
+                          <Text style={styles.medal}>{MEDAL[i] || `${i + 1}°`}</Text>
                           <View style={{ flex: 1 }}>
                             <Text style={styles.tribNombre}>{t.nombre}</Text>
                             <Text style={styles.tribDetalle}>

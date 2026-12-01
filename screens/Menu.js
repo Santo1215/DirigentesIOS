@@ -1,5 +1,5 @@
 import { useContext, useState , useEffect} from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, Alert, TouchableWithoutFeedback, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, Alert, TouchableWithoutFeedback, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from '../components/navbar';
 import { UserContext } from '../context/UserContext';
@@ -9,6 +9,18 @@ import { API_URL } from '../api';
 import { CommonActions } from '@react-navigation/native';
 import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
+import {
+  soportaWebAuthn,
+  soportaPlatformAuthenticator,
+  registrarPasskeyWeb,
+} from '../utils/webauthn';
+
+const SECURE_KEY_BIOMETRIC_TOKEN = 'biometric_token';
+const SECURE_KEY_BIOMETRIC_USER = 'biometric_usuario';
+const WEB_KEY_WEBAUTHN_ENABLED = 'webauthn_enabled';
+const WEB_KEY_WEBAUTHN_USER = 'webauthn_usuario';
 
 
 export default function Menu({ navigation }) {
@@ -21,12 +33,132 @@ export default function Menu({ navigation }) {
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [token, setToken] = useState(null);
+  const [modalBiometriaVisible, setModalBiometriaVisible] = useState(false);
+  const [biometriaSoportada, setBiometriaSoportada] = useState(false);
+  const [biometriaActiva, setBiometriaActiva] = useState(false);
+  const [procesandoBiometria, setProcesandoBiometria] = useState(false);
+  const [msgBiometria, setMsgBiometria] = useState('');
 
   const esNombrado = rol === 'Nombrado' || rol === 'Coordinación' || rol === 'Asesoría';
 
   useEffect(() => {
     AsyncStorage.getItem('token').then(setToken);
   }, []);
+
+  const abrirModalBiometria = async () => {
+    setMsgBiometria('');
+    setModalBiometriaVisible(true);
+    try {
+      if (Platform.OS === 'web') {
+        const soporta = soportaWebAuthn() && (await soportaPlatformAuthenticator());
+        setBiometriaSoportada(soporta);
+        if (soporta && token) {
+          const res = await fetch(`${API_URL}/auth/webauthn/status`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setBiometriaActiva(Boolean(data.enabled));
+          }
+        }
+      } else {
+        const compatible = await LocalAuthentication.hasHardwareAsync();
+        const enrolled = await LocalAuthentication.isEnrolledAsync();
+        setBiometriaSoportada(compatible && enrolled);
+        const storedToken = await SecureStore.getItemAsync(SECURE_KEY_BIOMETRIC_TOKEN);
+        setBiometriaActiva(Boolean(storedToken));
+      }
+    } catch {
+      setBiometriaSoportada(false);
+    }
+  };
+
+  const activarBiometria = async () => {
+    setMsgBiometria('');
+    if (!token) return;
+    setProcesandoBiometria(true);
+    try {
+      if (Platform.OS === 'web') {
+        await registrarPasskeyWeb(token);
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(WEB_KEY_WEBAUTHN_ENABLED, 'true');
+          window.localStorage.setItem(WEB_KEY_WEBAUTHN_USER, user?.dirigente?.usuario || '');
+        }
+        setBiometriaActiva(true);
+        setMsgBiometria('Passkey activada correctamente en este navegador.');
+      } else {
+        const authResult = await LocalAuthentication.authenticateAsync({
+          promptMessage: 'Confirma tu huella o Face ID para activarlo',
+          cancelLabel: 'Cancelar',
+        });
+        if (!authResult.success) {
+          setProcesandoBiometria(false);
+          return;
+        }
+        const res = await fetch(`${API_URL}/auth/biometric/register`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ deviceName: Platform.OS }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.biometricToken) {
+          throw new Error(data.error || 'No se pudo activar la biometría');
+        }
+        await SecureStore.setItemAsync(SECURE_KEY_BIOMETRIC_TOKEN, data.biometricToken);
+        await SecureStore.setItemAsync(SECURE_KEY_BIOMETRIC_USER, user?.dirigente?.usuario || '');
+        await SecureStore.deleteItemAsync('contrasena').catch(() => {});
+        setBiometriaActiva(true);
+        setMsgBiometria('Acceso biométrico activado de forma segura.');
+      }
+    } catch (err) {
+      setMsgBiometria(err.message || 'No se pudo activar la biometría');
+    } finally {
+      setProcesandoBiometria(false);
+    }
+  };
+
+  const desactivarBiometria = async () => {
+    setMsgBiometria('');
+    if (!token) return;
+    setProcesandoBiometria(true);
+    try {
+      if (Platform.OS === 'web') {
+        const res = await fetch(`${API_URL}/auth/webauthn/credentials`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error('No se pudo desactivar la Passkey');
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem(WEB_KEY_WEBAUTHN_ENABLED);
+          window.localStorage.removeItem(WEB_KEY_WEBAUTHN_USER);
+        }
+        setBiometriaActiva(false);
+        setMsgBiometria('Passkey eliminada de tu cuenta.');
+      } else {
+        const bioToken = await SecureStore.getItemAsync(SECURE_KEY_BIOMETRIC_TOKEN);
+        await fetch(`${API_URL}/auth/biometric/revoke`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ biometricToken: bioToken }),
+        });
+        await SecureStore.deleteItemAsync(SECURE_KEY_BIOMETRIC_TOKEN).catch(() => {});
+        await SecureStore.deleteItemAsync(SECURE_KEY_BIOMETRIC_USER).catch(() => {});
+        await SecureStore.deleteItemAsync('contrasena').catch(() => {});
+        setBiometriaActiva(false);
+        setMsgBiometria('Acceso biométrico desactivado en este dispositivo.');
+      }
+    } catch (err) {
+      setMsgBiometria(err.message || 'Error al desactivar biometría');
+    } finally {
+      setProcesandoBiometria(false);
+    }
+  };
 
   const actualizarContrasena = async () => {
     setErrorMsg('');
@@ -85,6 +217,7 @@ export default function Menu({ navigation }) {
     console.log('Intentando cerrar sesión...');
 
     try {
+      await AsyncStorage.removeItem('token');
       setUser(null);
 
       // Reset completo de la navegación para evitar re-renders en otras pestañas
@@ -103,7 +236,7 @@ export default function Menu({ navigation }) {
     <View style={styles.container}>
       <WaveBackground style={{ pointerEvents: 'none' }} />
 
-      <View style={styles.contentWrapper}>
+      <ScrollView style={styles.contentWrapper} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 95 }}>
         <SectionTitle title="Menú" />
 
         <View style={styles.grid}>
@@ -122,12 +255,13 @@ export default function Menu({ navigation }) {
           <MenuItem icon="folder-open-outline" label="Carpeta General" onPress={() => Linking.openURL('https://drive.google.com/drive/folders/1xU_t1-8voZRPcwhQWz5_U38-D7liQzD-?usp=sharing')} />
           
           <MenuItem icon="lock-closed-outline" label="Contraseña" onPress={() => setModalPassVisible(true)}/>
+          <MenuItem icon="finger-print-outline" label="Biometría" onPress={abrirModalBiometria}/>
         </View>
 
         <TouchableOpacity style={styles.logoutBtn} onPress={cerrarSesion}>
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
       {/* MODAL CAMBIAR CONTRASEÑA */}
       <Modal
         visible={modalPassVisible}
@@ -215,6 +349,66 @@ export default function Menu({ navigation }) {
           </View>
         </TouchableWithoutFeedback>
       </Modal>       
+
+      {/* MODAL GESTIÓN DE BIOMETRÍA / PASSKEY */}
+      <Modal
+        visible={modalBiometriaVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalBiometriaVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setModalBiometriaVisible(false)}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalTitle}>Acceso Biométrico</Text>
+                <Text style={{ fontSize: 13, color: '#555', textAlign: 'center', marginBottom: 14, lineHeight: 18 }}>
+                  {!biometriaSoportada
+                    ? 'Tu dispositivo o navegador actual no tiene biometría/Passkey configurada o requiere HTTPS.'
+                    : biometriaActiva
+                      ? 'Tienes el ingreso rápido biométrico activo sin almacenar contraseñas en texto plano.'
+                      : 'Activa Face ID, huella o Passkey para iniciar sesión de forma rápida y segura.'}
+                </Text>
+
+                {msgBiometria ? (
+                  <Text style={{ fontSize: 13, color: '#0E1525', textAlign: 'center', marginBottom: 10, fontWeight: '600' }}>
+                    {msgBiometria}
+                  </Text>
+                ) : null}
+
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={() => setModalBiometriaVisible(false)}
+                    disabled={procesandoBiometria}
+                  >
+                    <Text style={styles.cancelText}>Cerrar</Text>
+                  </TouchableOpacity>
+
+                  {biometriaSoportada && (
+                    <TouchableOpacity
+                      style={[
+                        styles.confirmBtn,
+                        biometriaActiva && { backgroundColor: '#c0392b' },
+                      ]}
+                      onPress={biometriaActiva ? desactivarBiometria : activarBiometria}
+                      disabled={procesandoBiometria}
+                    >
+                      {procesandoBiometria ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Text style={{ color: '#fff', fontWeight: '600' }}>
+                          {biometriaActiva ? 'Desactivar' : 'Activar'}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
       <BottomNav navigation={navigation} />
     </View>
   );

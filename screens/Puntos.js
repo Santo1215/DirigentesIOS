@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useEffect, useState, useContext } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import TribuCard from '../components/TribuCard';
 import BottomNav from '../components/navbar';
 import { API_URL } from '../api';
@@ -84,10 +85,12 @@ export default function Puntos({ navigation }) {
   };
   const actualizarPuntosBD = async (idTribu, puntos) => {
     try {
+      const token = await AsyncStorage.getItem('token');
       const res = await fetch(`${API_URL}/tribu/puntos`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           id_tribu: idTribu,
@@ -98,7 +101,7 @@ export default function Puntos({ navigation }) {
       const data = await res.json();
 
       if (!res.ok) {
-        alert(data.message || 'Error al actualizar puntos');
+        alert(data.error || data.message || 'Error al actualizar puntos');
         return null;
       }
 
